@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+
+# Flask & DB
+instance/
+.env
+*.db
+*.sqlite
+*.sqlite3
+
+# Uploaded user data
+uploads/reference/*
+uploads/scans/*
+uploads/results/*
+!uploads/reference/.gitkeep
+!uploads/scans/.gitkeep
+!uploads/results/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.pytest_cache/

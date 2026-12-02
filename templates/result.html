@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Verification Report #{{ scan.id }} — SignSentry{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Verification Report — {{ sign.sign_name }}</h2>
+    <p class="page-subtitle">Scanned on {{ scan.created_at.strftime('%Y-%m-%d %H:%M:%S UTC') }}</p>
+  </div>
+  <div style="display:flex; gap:10px;">
+    <a href="{{ url_for('verification.scan_page', sign_id=sign.id) }}" class="btn btn-primary">
+      {% if scan.result == 'RETAKE PHOTO' %}Retake Photo{% else %}Scan Again{% endif %}
+    </a>
+    <a href="{{ url_for('history.scan_history') }}" class="btn btn-secondary">Scan History</a>
+  </div>
+</div>
+
+{% if scan.result == 'MATCH' %}
+<div class="result-banner match">
+  <span class="badge badge-match">MATCH</span>
+  <h3>NO SIGNIFICANT CHANGE DETECTED</h3>
+  <p style="margin:0 0 8px;">The photographed sign appears consistent with the registered reference.</p>
+  <small style="color:var(--text-muted);">Note: SignSentry detects visual and QR changes relative to your registered reference and does not guarantee physical authenticity.</small>
+</div>
+{% elif scan.result == 'POSSIBLE TAMPERING' %}
+<div class="result-banner tampering">
+  <span class="badge badge-tampering">POSSIBLE TAMPERING</span>
+  <h3>POSSIBLE TAMPERING DETECTED</h3>
+  <ul style="margin:8px 0 0 18px; padding:0;">
+    {% for reason in reasons %}
+    <li>{{ reason }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% else %}
+<div class="result-banner retake">
+  <span class="badge badge-retake">RETAKE PHOTO</span>
+  <h3>UNABLE TO VERIFY RELIABLY</h3>
+  <ul style="margin:8px 0 0 18px; padding:0;">
+    {% for reason in reasons %}
+    <li>{{ reason }}</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">QR Payload Match</div>
+    <div class="stat-value" style="font-size:1.35rem;">
+      {% if scan.qr_match is true %}
+        <span style="color:var(--success);">Matched</span>
+      {% elif scan.qr_match is false %}
+        <span style="color:var(--danger);">Changed</span>
+      {% else %}
+        <span style="color:var(--warning);">Undetected</span>
+      {% endif %}
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Visual Similarity (SSIM)</div>
+    <div class="stat-value" style="font-size:1.35rem;">
+      {% if scan.similarity_score is not none %}
+        {{ (scan.similarity_score * 100)|round(1) }}%
+      {% else %}
+        N/A
+      {% endif %}
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Alignment Confidence</div>
+    <div class="stat-value" style="font-size:1.35rem;">
+      {% if scan.alignment_quality is not none %}
+        {{ (scan.alignment_quality * 100)|round(1) }}%
+      {% else %}
+        N/A
+      {% endif %}
+    </div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">QR Pattern SSIM</div>
+    <div class="stat-value" style="font-size:1.35rem;">
+      {% if metrics.get('qr_ssim') is not none %}
+        {{ (metrics.get('qr_ssim') * 100)|round(1) }}%
+      {% else %}
+        N/A
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if scan.aligned_image_path and scan.difference_image_path and scan.annotated_image_path %}
+<div class="card" style="margin-bottom:20px;">
+  <h3 class="card-title">Visual Difference Inspection (Click any image to zoom)</h3>
+  <div class="compare-grid">
+    <div class="img-panel">
+      <div class="img-panel-header"><span>1. Registered Original</span></div>
+      <img src="{{ url_for('dashboard.protected_media', rel_path=sign.reference_image_path) }}" alt="Original" data-zoomable>
+    </div>
+    <div class="img-panel">
+      <div class="img-panel-header"><span>2. Newly Captured Photo</span></div>
+      <img src="{{ url_for('dashboard.protected_media', rel_path=scan.current_image_path) }}" alt="Captured" data-zoomable>
+    </div>
+    <div class="img-panel">
+      <div class="img-panel-header"><span>3. Perspective-Aligned</span></div>
+      <img src="{{ url_for('dashboard.protected_media', rel_path=scan.aligned_image_path) }}" alt="Aligned" data-zoomable>
+    </div>
+    <div class="img-panel">
+      <div class="img-panel-header"><span>4. Difference Heatmap</span></div>
+      <img src="{{ url_for('dashboard.protected_media', rel_path=scan.difference_image_path) }}" alt="Heatmap" data-zoomable>
+    </div>
+    <div class="img-panel">
+      <div class="img-panel-header"><span>5. Annotated Findings</span></div>
+      <img src="{{ url_for('dashboard.protected_media', rel_path=scan.annotated_image_path) }}" alt="Annotated" data-zoomable>
+    </div>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <h3 class="card-title">Interactive Comparison Slider (Original vs. Aligned)</h3>
+  <div class="slider-compare" id="sliderBox">
+    <img src="{{ url_for('dashboard.protected_media', rel_path=scan.aligned_image_path) }}" alt="Aligned">
+    <div class="slider-overlay" id="sliderOverlay">
+      <img src="{{ url_for('dashboard.protected_media', rel_path=sign.reference_image_path) }}" alt="Original" id="sliderRefImg">
+    </div>
+  </div>
+  <div style="max-width:680px; margin:12px auto 0; display:flex; align-items:center; gap:12px;">
+    <span style="font-size:0.82rem; color:var(--text-muted);">Original</span>
+    <input type="range" id="compareSlider" min="0" max="100" value="50" style="flex:1; accent-color:var(--accent-primary);">
+    <span style="font-size:0.82rem; color:var(--text-muted);">Aligned Scan</span>
+  </div>
+</div>
+{% else %}
+<div class="card" style="margin-bottom:20px;">
+  <h3 class="card-title">Submitted Photographs</h3>
+  <div class="compare-grid">
+    <div class="img-panel">
+      <div class="img-panel-header"><span>Registered Original</span></div>
+      <img src="{{ url_for('dashboard.protected_media', rel_path=sign.reference_image_path) }}" alt="Original" data-zoomable>
+    </div>
+    <div class="img-panel">
+      <div class="img-panel-header"><span>Captured Photograph</span></div>
+      <img src="{{ url_for('dashboard.protected_media', rel_path=scan.current_image_path) }}" alt="Captured" data-zoomable>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <h3 class="card-title">Technical Pipeline Diagnostics</h3>
+  <div class="grid-2" style="font-size:0.88rem; color:var(--text-muted);">
+    <div>
+      <p><strong>Alignment Method:</strong> {{ metrics.get('alignment', {}).get('method', 'N/A') }}</p>
+      <p><strong>ORB Inliers / Good Matches:</strong> {{ metrics.get('alignment', {}).get('inliers', 0) }} / {{ metrics.get('alignment', {}).get('good_matches', 0) }}</p>
+      <p><strong>Valid Overlap Ratio:</strong> {{ metrics.get('alignment', {}).get('overlap_ratio', 'N/A') }}</p>
+    </div>
+    <div>
+      <p><strong>Surrounding Area SSIM:</strong> {{ metrics.get('surrounding_ssim', 'N/A') }}</p>
+      <p><strong>Sticker Boundary Flag:</strong> {{ metrics.get('sticker_analysis', {}).get('sticker_boundary_detected', False) }}</p>
+      <p><strong>Occlusion Flag:</strong> {{ metrics.get('sticker_analysis', {}).get('occlusion_detected', False) }}</p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const slider = document.getElementById('compareSlider');
+  const overlay = document.getElementById('sliderOverlay');
+  const box = document.getElementById('sliderBox');
+  const refImg = document.getElementById('sliderRefImg');
+  if (slider && overlay && box && refImg) {
+    const syncWidth = () => { refImg.style.width = box.clientWidth + 'px'; };
+    syncWidth();
+    window.addEventListener('resize', syncWidth);
+    slider.addEventListener('input', () => {
+      overlay.style.width = slider.value + '%';
+    });
+  }
+});
+</script>
+{% endblock %}

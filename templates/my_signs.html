@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}My Registered QR Signs — SignSentry{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>My Registered QR Signs</h2>
+    <p class="page-subtitle">Manage reference payment signs registered under {{ current_user.business_name }}</p>
+  </div>
+  <a href="{{ url_for('registration.register_sign') }}" class="btn btn-primary">+ Register New Sign</a>
+</div>
+
+{% if signs %}
+<div class="grid-3">
+  {% for sign in signs %}
+  {% set last = sign.last_scan %}
+  <div class="card" style="display:flex; flex-direction:column;">
+    <img src="{{ url_for('dashboard.protected_media', rel_path=sign.reference_image_path) }}"
+         alt="{{ sign.sign_name }}" class="sign-thumb" data-zoomable>
+
+    <h3 style="margin:0 0 4px; font-size:1.1rem;">{{ sign.sign_name }}</h3>
+    <p style="margin:0 0 10px; color:var(--text-muted); font-size:0.85rem;">
+      {{ sign.description or 'No location description' }}
+    </p>
+
+    <div style="font-size:0.82rem; color:var(--text-muted); margin-bottom:12px; display:grid; gap:4px;">
+      <div>Registered: {{ sign.created_at.strftime('%Y-%m-%d') }}</div>
+      <div>
+        Last Scan:
+        {% if last %}
+          {{ last.created_at.strftime('%Y-%m-%d %H:%M') }}
+        {% else %}
+          Never scanned
+        {% endif %}
+      </div>
+      <div>
+        Last Result:
+        {% if last %}
+          {% if last.result == 'MATCH' %}
+            <span class="badge badge-match">MATCH</span>
+          {% elif last.result == 'POSSIBLE TAMPERING' %}
+            <span class="badge badge-tampering">POSSIBLE TAMPERING</span>
+          {% else %}
+            <span class="badge badge-retake">RETAKE PHOTO</span>
+          {% endif %}
+        {% else %}
+          <span style="color:var(--text-dim);">Pending first scan</span>
+        {% endif %}
+      </div>
+    </div>
+
+    <div style="margin-top:auto; display:flex; gap:8px; flex-wrap:wrap;">
+      <a href="{{ url_for('verification.scan_page', sign_id=sign.id) }}" class="btn btn-primary btn-sm">Verify</a>
+      <a href="{{ url_for('registration.sign_detail', sign_id=sign.id) }}" class="btn btn-secondary btn-sm">Details</a>
+      <form method="POST" action="{{ url_for('registration.delete_sign', sign_id=sign.id) }}"
+            onsubmit="return confirm('Delete \'{{ sign.sign_name }}\' and all of its scan records and images? This cannot be undone.');"
+            style="display:inline;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card empty-state">
+  <h3>No Registered QR Signs</h3>
+  <p>Register your first genuine payment QR sign to begin monitoring.</p>
+  <a href="{{ url_for('registration.register_sign') }}" class="btn btn-primary">Register New Sign</a>
+</div>
+{% endif %}
+{% endblock %}

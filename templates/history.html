@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% block title %}Scan History — SignSentry{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Scan History</h2>
+    <p class="page-subtitle">Complete audit log of verification scans for {{ current_user.business_name }}</p>
+  </div>
+  <a href="{{ url_for('verification.scan_page') }}" class="btn btn-primary">New Verification Scan</a>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <form method="GET" action="{{ url_for('history.scan_history') }}" style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
+    <div>
+      <label class="form-label" for="result">Filter by Result</label>
+      <select name="result" id="result" class="form-control">
+        <option value="ALL" {% if result_filter == 'ALL' %}selected{% endif %}>All Scans</option>
+        <option value="MATCH" {% if result_filter == 'MATCH' %}selected{% endif %}>MATCH</option>
+        <option value="POSSIBLE TAMPERING" {% if result_filter == 'POSSIBLE TAMPERING' %}selected{% endif %}>POSSIBLE TAMPERING</option>
+        <option value="RETAKE PHOTO" {% if result_filter == 'RETAKE PHOTO' %}selected{% endif %}>RETAKE PHOTO</option>
+      </select>
+    </div>
+    <div>
+      <label class="form-label" for="sign_id">Filter by Sign</label>
+      <select name="sign_id" id="sign_id" class="form-control">
+        <option value="">All Registered Signs</option>
+        {% for sign in signs %}
+        <option value="{{ sign.id }}" {% if sign_filter == sign.id %}selected{% endif %}>{{ sign.sign_name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-secondary">Apply Filters</button>
+  </form>
+</div>
+
+<div class="card">
+  {% if scans %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date &amp; Time</th>
+          <th>Sign Name</th>
+          <th>Result</th>
+          <th>Similarity</th>
+          <th>QR Match</th>
+          <th>Summary</th>
+          <th>Report</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for scan in scans %}
+        <tr>
+          <td style="color:var(--text-muted);">{{ scan.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td><strong>{{ scan.sign.sign_name }}</strong></td>
+          <td>
+            {% if scan.result == 'MATCH' %}
+              <span class="badge badge-match">MATCH</span>
+            {% elif scan.result == 'POSSIBLE TAMPERING' %}
+              <span class="badge badge-tampering">POSSIBLE TAMPERING</span>
+            {% else %}
+              <span class="badge badge-retake">RETAKE PHOTO</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if scan.similarity_score is not none %}{{ (scan.similarity_score * 100)|round(1) }}%{% else %}&mdash;{% endif %}
+          </td>
+          <td>
+            {% if scan.qr_match is true %}Yes{% elif scan.qr_match is false %}Changed{% else %}N/A{% endif %}
+          </td>
+          <td style="color:var(--text-muted); max-width:300px;">{{ scan.get_reasons()[0] if scan.get_reasons() else '' }}</td>
+          <td>
+            <a href="{{ url_for('verification.scan_result', scan_id=scan.id) }}" class="btn btn-secondary btn-sm">Open Report</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h3>No Matching Scan Records</h3>
+    <p>No verification scans match the selected filters.</p>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

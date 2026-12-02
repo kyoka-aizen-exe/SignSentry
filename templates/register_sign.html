@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}Register New Sign — SignSentry{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Register Genuine QR Sign</h2>
+    <p class="page-subtitle">Capture the entire physical payment sign — including logo, merchant name, and borders — not just the QR code.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h3 class="card-title">1. Capture or Upload Sign Photograph</h3>
+    <div class="camera-box">
+      <video id="camVideo" autoplay playsinline style="display:none;"></video>
+      <canvas id="camCanvas" style="display:none;"></canvas>
+      <img id="camPreview" src="" alt="Sign Preview" style="display:none;">
+      <div id="camPlaceholder" class="camera-placeholder">
+        <p style="margin:0 0 8px;">No photograph captured yet.</p>
+        <small>Use your device camera or upload an existing photo (PNG, JPG, WEBP).</small>
+      </div>
+    </div>
+
+    <div class="camera-controls">
+      <button type="button" id="openCamBtn" class="btn btn-secondary">Open Camera</button>
+      <button type="button" id="captureBtn" class="btn btn-primary" style="display:none;">Capture Photo</button>
+      <button type="button" id="retakeBtn" class="btn btn-secondary" style="display:none;">Retake</button>
+      <label class="btn btn-secondary" style="cursor:pointer;">
+        Upload Image
+        <input type="file" id="imageInput" name="image" form="registerForm" accept="image/png,image/jpeg,image/webp" style="display:none;">
+      </label>
+    </div>
+    <p id="camStatus" style="font-size:0.85rem; color:var(--text-muted); margin:0;"></p>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">2. Sign Details &amp; Registration</h3>
+    <form id="registerForm" method="POST" action="{{ url_for('registration.register_sign') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+      <div class="form-group">
+        <label class="form-label" for="sign_name">Sign Name *</label>
+        <input type="text" id="sign_name" name="sign_name" class="form-control"
+               placeholder="e.g., Main Counter QR" value="{{ sign_name or '' }}" required>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="description">Location or Description (optional)</label>
+        <textarea id="description" name="description" class="form-control" rows="3"
+                  placeholder="e.g., Front checkout counter beside POS terminal">{{ description or '' }}</textarea>
+      </div>
+
+      <div class="alert alert-info" style="font-size:0.84rem;">
+        SignSentry will automatically detect and decode the QR code, compute a SHA-256 hash of its payload, and store the full reference photograph locally.
+      </div>
+
+      <button type="submit" id="registerSubmitBtn" class="btn btn-primary btn-lg" style="width:100%;" disabled>
+        Confirm Registration
+      </button>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/camera.js') }}"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  new SignCameraCapture({
+    videoId: 'camVideo',
+    canvasId: 'camCanvas',
+    previewId: 'camPreview',
+    placeholderId: 'camPlaceholder',
+    fileInputId: 'imageInput',
+    openCamBtnId: 'openCamBtn',
+    captureBtnId: 'captureBtn',
+    retakeBtnId: 'retakeBtn',
+    statusId: 'camStatus',
+    submitBtnId: 'registerSubmitBtn'
+  });
+});
+</script>
+{% endblock %}

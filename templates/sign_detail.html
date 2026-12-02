@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}{{ sign.sign_name }} — SignSentry{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>{{ sign.sign_name }}</h2>
+    <p class="page-subtitle">{{ sign.description or 'Registered payment QR sign' }}</p>
+  </div>
+  <div style="display:flex; gap:10px;">
+    <a href="{{ url_for('verification.scan_page', sign_id=sign.id) }}" class="btn btn-primary">Verify This Sign</a>
+    <a href="{{ url_for('registration.my_signs') }}" class="btn btn-secondary">All Signs</a>
+  </div>
+</div>
+
+{% if just_registered %}
+<div class="alert alert-success">
+  <strong>"{{ sign.sign_name }}" successfully registered.</strong>
+  QR code detected, decoded, and hashed (SHA-256). Your reference sign is ready for verification scans.
+</div>
+{% endif %}
+
+<div class="grid-2">
+  <div class="card">
+    <h3 class="card-title">Registered Reference Photograph</h3>
+    <img src="{{ url_for('dashboard.protected_media', rel_path=sign.reference_image_path) }}"
+         alt="{{ sign.sign_name }}" style="width:100%; max-height:420px; object-fit:contain; background:#050811; border-radius:8px;" data-zoomable>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">Registration Metadata</h3>
+    {% set meta = sign.get_image_metadata() %}
+    <div style="display:grid; gap:10px; font-size:0.9rem; margin-bottom:20px;">
+      <div><span style="color:var(--text-muted);">QR Detection Status:</span> <span class="badge badge-match">Decoded</span></div>
+      <div><span style="color:var(--text-muted);">Decoded QR Payload:</span><br>
+        <code style="display:block; margin-top:4px; padding:8px; background:var(--bg-input); border-radius:6px; word-break:break-all; color:var(--accent-secondary);">{{ sign.reference_qr_content }}</code>
+      </div>
+      <div><span style="color:var(--text-muted);">Payload SHA-256:</span><br>
+        <code style="font-size:0.8rem; color:var(--text-muted); word-break:break-all;">{{ sign.reference_qr_hash }}</code>
+      </div>
+      <div><span style="color:var(--text-muted);">Image Dimensions:</span> {{ meta.get('width', '?') }} &times; {{ meta.get('height', '?') }} px</div>
+      <div><span style="color:var(--text-muted);">Registered On:</span> {{ sign.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</div>
+    </div>
+
+    <hr style="border:0; border-top:1px solid var(--border-subtle); margin:18px 0;">
+    <h4 style="margin:0 0 12px; font-size:0.95rem;">Rename or Update Description</h4>
+    <form method="POST" action="{{ url_for('registration.rename_sign', sign_id=sign.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label class="form-label" for="sign_name">Sign Name</label>
+        <input type="text" id="sign_name" name="sign_name" class="form-control" value="{{ sign.sign_name }}" required>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="description">Description</label>
+        <input type="text" id="description" name="description" class="form-control" value="{{ sign.description or '' }}">
+      </div>
+      <button type="submit" class="btn btn-secondary btn-sm">Save Changes</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

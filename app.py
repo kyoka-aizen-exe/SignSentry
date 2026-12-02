@@ -1,0 +1,84 @@
+import os
+from flask import Flask, render_template
+from flask_wtf.csrf import CSRFProtect
+
+from config import Config
+from models import db
+from auth import login_manager, auth_bp
+from routes.dashboard import dashboard_bp
+from routes.registration import registration_bp
+from routes.verification import verification_bp
+from routes.history import history_bp
+
+csrf = CSRFProtect()
+
+
+def create_app(config_class=Config) -> Flask:
+    app = Flask(__name__)
+    app.config.from_object(config_class)
+
+    # Ensure required directories exist
+    os.makedirs(os.path.join(app.root_path, "instance"), exist_ok=True)
+    for folder in (
+        app.config["UPLOAD_FOLDER"],
+        app.config["REFERENCE_FOLDER"],
+        app.config["SCANS_FOLDER"],
+        app.config["RESULTS_FOLDER"],
+    ):
+        os.makedirs(folder, exist_ok=True)
+
+    db.init_app(app)
+    login_manager.init_app(app)
+    csrf.init_app(app)
+
+    app.register_blueprint(auth_bp)
+    app.register_blueprint(dashboard_bp)
+    app.register_blueprint(registration_bp)
+    app.register_blueprint(verification_bp)
+    app.register_blueprint(history_bp)
+
+    @app.errorhandler(413)
+    def file_too_large(_err):
+        return (
+            render_template(
+                "error.html",
+                code=413,
+                title="File Too Large",
+                message="The uploaded image exceeds the 10 MB maximum file size limit.",
+            ),
+            413,
+        )
+
+    @app.errorhandler(403)
+    def forbidden(_err):
+        return (
+            render_template(
+                "error.html",
+                code=403,
+                title="Access Denied",
+                message="You do not have permission to access this resource.",
+            ),
+            403,
+        )
+
+    @app.errorhandler(404)
+    def not_found(_err):
+        return (
+            render_template(
+                "error.html",
+                code=404,
+                title="Not Found",
+                message="The requested page or record could not be found.",
+            ),
+            404,
+        )
+
+    with app.app_context():
+        db.create_all()
+
+    return app
+
+
+if __name__ == "__main__":
+    application = create_app()
+    application.run(host="127.0.0.1", port=5000, debug=True)

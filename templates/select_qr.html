@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Select QR Code — SignSentry{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Multiple QR Codes Detected</h2>
+    <p class="page-subtitle">Select which QR code on "{{ pending.sign_name }}" should be registered as the primary payment code.</p>
+  </div>
+</div>
+
+<div class="grid-2">
+  <div class="card">
+    <h3 class="card-title">Detected QR Regions</h3>
+    <img src="{{ url_for('dashboard.protected_media', rel_path=pending.preview_rel) }}"
+         alt="Detected QR Codes" style="width:100%; border-radius:8px; border:1px solid var(--border-subtle);" data-zoomable>
+  </div>
+
+  <div class="card">
+    <h3 class="card-title">Choose Correct QR Code</h3>
+    <form method="POST" action="{{ url_for('registration.register_sign') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="action" value="select_qr">
+
+      <div style="display:grid; gap:10px; margin-bottom:18px;">
+        {% for det in pending.detections %}
+        <label class="card" style="padding:12px; cursor:pointer; display:flex; align-items:flex-start; gap:10px; background:var(--bg-input);">
+          <input type="radio" name="qr_index" value="{{ loop.index0 }}" {% if loop.first %}checked{% endif %} style="margin-top:4px; accent-color:var(--accent-primary);">
+          <div>
+            <strong>QR #{{ loop.index }}</strong>
+            <div style="font-size:0.83rem; color:var(--text-muted); word-break:break-all; margin-top:2px;">
+              Payload: {{ det.content[:90] }}{% if det.content|length > 90 %}...{% endif %}
+            </div>
+            <div style="font-size:0.78rem; color:var(--text-dim); margin-top:2px;">
+              SHA-256: {{ det.hash[:16] }}...
+            </div>
+          </div>
+        </label>
+        {% endfor %}
+      </div>
+
+      <div style="display:flex; gap:10px;">
+        <button type="submit" class="btn btn-primary">Confirm Selected QR</button>
+        <a href="{{ url_for('registration.register_sign') }}" class="btn btn-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

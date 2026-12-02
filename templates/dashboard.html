@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Overview — SignSentry{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Security Overview</h2>
+    <p class="page-subtitle">Monitoring physical payment QR signs for {{ current_user.business_name }}</p>
+  </div>
+  <div style="display:flex; gap:10px; flex-wrap:wrap;">
+    <a href="{{ url_for('registration.register_sign') }}" class="btn btn-secondary">Register New Sign</a>
+    <a href="{{ url_for('verification.scan_page') }}" class="btn btn-primary">Scan &amp; Verify</a>
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card accent">
+    <div class="stat-label">Registered Signs</div>
+    <div class="stat-value">{{ total_signs }}</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total Scans</div>
+    <div class="stat-value">{{ total_scans }}</div>
+  </div>
+  <div class="stat-card success">
+    <div class="stat-label">Successful Matches</div>
+    <div class="stat-value">{{ successful_matches }}</div>
+  </div>
+  <div class="stat-card danger">
+    <div class="stat-label">Possible Tampering Alerts</div>
+    <div class="stat-value">{{ tampering_alerts }}</div>
+  </div>
+</div>
+
+{% if total_signs == 0 %}
+<div class="card empty-state">
+  <h3>No Payment QR Signs Registered Yet</h3>
+  <p style="max-width:520px; margin:0 auto 20px;">
+    To start detecting tampering, photograph your genuine payment QR sign (including its surrounding logo, merchant name, and borders) and register it as a reference.
+  </p>
+  <a href="{{ url_for('registration.register_sign') }}" class="btn btn-primary">Register Your First QR Sign</a>
+</div>
+{% else %}
+<div class="card">
+  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+    <h3 class="card-title" style="margin:0;">Recent Scan Activity</h3>
+    <a href="{{ url_for('history.scan_history') }}" style="font-size:0.86rem;">View All History &rarr;</a>
+  </div>
+
+  {% if recent_scans %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Sign Name</th>
+          <th>Scan Date &amp; Time</th>
+          <th>Result</th>
+          <th>Summary</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for scan in recent_scans %}
+        <tr>
+          <td><strong>{{ scan.sign.sign_name }}</strong></td>
+          <td style="color:var(--text-muted);">{{ scan.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</td>
+          <td>
+            {% if scan.result == 'MATCH' %}
+              <span class="badge badge-match">MATCH</span>
+            {% elif scan.result == 'POSSIBLE TAMPERING' %}
+              <span class="badge badge-tampering">POSSIBLE TAMPERING</span>
+            {% else %}
+              <span class="badge badge-retake">RETAKE PHOTO</span>
+            {% endif %}
+          </td>
+          <td style="color:var(--text-muted); max-width:340px;">
+            {{ scan.get_reasons()[0] if scan.get_reasons() else '' }}
+          </td>
+          <td>
+            <a href="{{ url_for('verification.scan_result', scan_id=scan.id) }}" class="btn btn-secondary btn-sm">View Details</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state" style="padding:28px 16px;">
+    <p>You have {{ total_signs }} registered sign(s), but no verification scans yet.</p>
+    <a href="{{ url_for('verification.scan_page') }}" class="btn btn-primary btn-sm">Run First Verification</a>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

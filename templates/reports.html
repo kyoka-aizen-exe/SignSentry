@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}Security Reports — SignSentry{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div>
+    <h2>Security Reports</h2>
+    <p class="page-subtitle">Aggregated verification metrics from stored scan records for {{ current_user.business_name }}</p>
+  </div>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Total Scans</div>
+    <div class="stat-value">{{ total_scans }}</div>
+  </div>
+  <div class="stat-card success">
+    <div class="stat-label">Match Rate</div>
+    <div class="stat-value">{{ match_rate }}%</div>
+    <small style="color:var(--text-muted);">{{ matches }} matches</small>
+  </div>
+  <div class="stat-card danger">
+    <div class="stat-label">Tampering Alert Rate</div>
+    <div class="stat-value">{{ tamper_rate }}%</div>
+    <small style="color:var(--text-muted);">{{ tampering }} alerts</small>
+  </div>
+  <div class="stat-card warning">
+    <div class="stat-label">Retake Rate</div>
+    <div class="stat-value">{{ retake_rate }}%</div>
+    <small style="color:var(--text-muted);">{{ retakes }} retakes</small>
+  </div>
+</div>
+
+<div class="card" style="margin-bottom:20px;">
+  <h3 class="card-title">Per-Sign Security Breakdown</h3>
+  {% if sign_stats %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Sign Name</th>
+          <th>Total Scans</th>
+          <th>Matches</th>
+          <th>Tampering Alerts</th>
+          <th>Retakes</th>
+          <th>Last Scan</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in sign_stats %}
+        <tr>
+          <td><a href="{{ url_for('registration.sign_detail', sign_id=row.sign.id) }}"><strong>{{ row.sign.sign_name }}</strong></a></td>
+          <td>{{ row.total }}</td>
+          <td style="color:var(--success);">{{ row.matches }}</td>
+          <td style="color:var(--danger);">{{ row.tampering }}</td>
+          <td style="color:var(--warning);">{{ row.retakes }}</td>
+          <td style="color:var(--text-muted);">
+            {% if row.last_scan %}{{ row.last_scan.created_at.strftime('%Y-%m-%d %H:%M') }}{% else %}Never{% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <p>No registered signs yet.</p>
+  </div>
+  {% endif %}
+</div>
+
+<div class="card">
+  <h3 class="card-title">Recent Possible Tampering Alerts</h3>
+  {% if recent_alerts %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date &amp; Time</th>
+          <th>Sign</th>
+          <th>Findings</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for alert in recent_alerts %}
+        <tr>
+          <td style="color:var(--text-muted);">{{ alert.created_at.strftime('%Y-%m-%d %H:%M') }}</td>
+          <td><strong>{{ alert.sign.sign_name }}</strong></td>
+          <td>{{ alert.get_reasons()|join(' ') }}</td>
+          <td><a href="{{ url_for('verification.scan_result', scan_id=alert.id) }}" class="btn btn-secondary btn-sm">Inspect</a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p style="color:var(--text-muted); margin:0;">No tampering alerts have been recorded.</p>
+  {% endif %}
+</div>
+{% endblock %}

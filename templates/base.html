@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}SignSentry — QR Payment Sign Security{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+{% if current_user.is_authenticated %}
+<div class="app-shell">
+  <aside class="sidebar" id="sidebar">
+    <div class="sidebar-brand">
+      <svg width="36" height="36" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+        <path d="M20 3L6 9V19C6 28.5 11.9 36.1 20 38.5C28.1 36.1 34 28.5 34 19V9L20 3Z" fill="#0F172A" stroke="#14B8A6" stroke-width="2.2"/>
+        <rect x="12" y="13" width="6" height="6" rx="1" stroke="#06B6D4" stroke-width="1.8"/>
+        <rect x="22" y="13" width="6" height="6" rx="1" stroke="#06B6D4" stroke-width="1.8"/>
+        <rect x="12" y="23" width="6" height="6" rx="1" stroke="#06B6D4" stroke-width="1.8"/>
+        <rect x="22" y="23" width="3" height="3" fill="#14B8A6"/>
+        <rect x="25" y="26" width="3" height="3" fill="#14B8A6"/>
+      </svg>
+      <div class="brand-text">
+        <h1>SignSentry</h1>
+        <span>QR Sign Security</span>
+      </div>
+    </div>
+
+    <nav class="sidebar-nav">
+      <a href="{{ url_for('dashboard.overview') }}" class="nav-link {% if request.endpoint == 'dashboard.overview' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+        Overview
+      </a>
+      <a href="{{ url_for('registration.my_signs') }}" class="nav-link {% if request.endpoint in ('registration.my_signs', 'registration.sign_detail') %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3"/></svg>
+        My Registered QR Signs
+      </a>
+      <a href="{{ url_for('registration.register_sign') }}" class="nav-link {% if request.endpoint == 'registration.register_sign' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>
+        Register New Sign
+      </a>
+      <a href="{{ url_for('verification.scan_page') }}" class="nav-link {% if request.endpoint in ('verification.scan_page', 'verification.scan_result') %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="4" y1="12" x2="20" y2="12"/></svg>
+        Scan and Verify
+      </a>
+      <a href="{{ url_for('history.scan_history') }}" class="nav-link {% if request.endpoint == 'history.scan_history' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+        Scan History
+      </a>
+      <a href="{{ url_for('history.security_reports') }}" class="nav-link {% if request.endpoint == 'history.security_reports' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+        Security Reports
+      </a>
+      <a href="{{ url_for('auth.settings') }}" class="nav-link {% if request.endpoint == 'auth.settings' %}active{% endif %}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        Account Settings
+      </a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <div class="owner-badge">
+        <strong>{{ current_user.business_name }}</strong>
+        {{ current_user.full_name }}
+      </div>
+      <form method="POST" action="{{ url_for('auth.logout') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-secondary btn-sm" style="width:100%;">Logout</button>
+      </form>
+    </div>
+  </aside>
+
+  <div class="main-wrapper">
+    <header class="topbar">
+      <span style="font-weight:700; color:var(--accent-primary);">SignSentry</span>
+      <button type="button" class="menu-toggle" id="menuToggle" aria-label="Toggle Menu">&#9776;</button>
+    </header>
+
+    <main class="main-content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+          {% for category, msg in messages %}
+            <div class="alert alert-{{ category }}">{{ msg }}</div>
+          {% endfor %}
+        {% endif %}
+      {% endwith %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+
+<div class="zoom-modal" id="zoomModal" onclick="this.classList.remove('open')">
+  <img id="zoomModalImg" src="" alt="Zoomed view">
+</div>
+{% else %}
+  {% block auth_content %}{% endblock %}
+{% endif %}
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const toggle = document.getElementById('menuToggle');
+  const sidebar = document.getElementById('sidebar');
+  if (toggle && sidebar) {
+    toggle.addEventListener('click', () => sidebar.classList.toggle('open'));
+  }
+  document.querySelectorAll('[data-zoomable]').forEach(img => {
+    img.addEventListener('click', () => {
+      const modal = document.getElementById('zoomModal');
+      const modalImg = document.getElementById('zoomModalImg');
+      if (modal && modalImg) {
+        modalImg.src = img.src;
+        modal.classList.add('open');
+      }
+    });
+  });
+});
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
