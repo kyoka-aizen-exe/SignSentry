@@ -1,4 +1,5 @@
 import os
+import secrets
 from datetime import timedelta
 
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
@@ -26,7 +27,7 @@ def _get_database_url() -> str:
 class Config:
     """Base configuration for SignSentry."""
 
-    SECRET_KEY = os.environ.get("SIGNSENTRY_SECRET_KEY") or "signsentry-dev-secret-change-in-prod-9f4a2c"
+    SECRET_KEY = os.environ.get("SIGNSENTRY_SECRET_KEY") or secrets.token_hex(32)
     SQLALCHEMY_DATABASE_URI = _get_database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
