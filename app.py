@@ -81,4 +81,8 @@ def create_app(config_class=Config) -> Flask:
 
 if __name__ == "__main__":
     application = create_app()
-    application.run(host="127.0.0.1", port=5000, debug=True)
+    host = os.environ.get("SIGNSENTRY_HOST", "0.0.0.0")
+    port = int(os.environ.get("SIGNSENTRY_PORT", "5000"))
+    debug = os.environ.get("SIGNSENTRY_DEBUG", "0").strip().lower() in {"1", "true", "yes"}
+    # Keep the interactive debugger off by default, especially when LAN access is enabled.
+    application.run(host=host, port=port, debug=debug, use_reloader=False)
