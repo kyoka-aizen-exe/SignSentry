@@ -99,7 +99,8 @@ def login():
 
         login_user(user, remember=remember)
         next_page = request.args.get("next")
-        if next_page and next_page.startswith("/"):
+        # Accept local paths only; reject //host and backslash-based variants.
+        if next_page and next_page.startswith("/") and not next_page.startswith("//") and "\\" not in next_page:
             return redirect(next_page)
         return redirect(url_for("dashboard.overview"))
 
