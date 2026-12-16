@@ -168,6 +168,6 @@ SignSentry/
 └── README.md
 ```
 
-## Demo limitation
+## Understanding results
 
-The visual analysis uses image-processing heuristics and should be presented as a **tamper-warning aid**, not as a certified fraud detector. A low-quality or poorly aligned photograph can produce **RETAKE PHOTO**. A match means the captured image appears consistent with the stored reference; it is not a guarantee that the merchant or payment destination is legitimate.
+SignSentry compares each photo with your saved reference; it does not certify a sign or payment destination as safe. A blurry or poorly aligned photo may need to be retaken. Always confirm payment details with your payment provider before paying.
