@@ -92,16 +92,13 @@ If Windows Firewall asks whether Python can accept network connections, allow it
 
 ## Test the complete flow
 
-1. Create a demo account.
-2. Open **Register New Sign**.
-3. Register a clear photo of a genuine QR payment sign. Include the full printed sign, surrounding branding, text, and borders. The QR must be readable.
-4. Open **Scan and Verify** and select the sign you registered.
-5. Upload/capture a new photo of the *same unchanged sign*. It should normally report **MATCH** or request a retake if the image is poor.
-6. Register or use a separate test sign with a different QR payload, then scan it against the first reference. It should report **POSSIBLE TAMPERING** when the changed QR is readable and the photo can be aligned.
-7. Open the result report and inspect the registered original, new photo, alignment, heatmap, and annotated image.
-8. Check **Scan History** and **Security Reports**.
+1. Create a demo account and open **Register New Sign**.
+2. Register [`sample_qr_a.png`](demo_assets/sample_qr_a.png) from `demo_assets`.
+3. Open **Scan and Verify**, select the sign, and submit the same QR image. It should report **MATCH**.
+4. Verify the same registered sign using [`sample_qr_b.png`](demo_assets/sample_qr_b.png). It should report **POSSIBLE TAMPERING** because its payload differs.
+5. Open the result report to inspect the images and diagnostics, then check **Scan History** and **Security Reports**.
 
-Use only QR codes and test payment signs that you own or are authorized to test. Do not make a real payment during a demo.
+These sample QRs contain demo text only; they are not payment codes. On a phone, download the PNGs and choose them through **Use Phone Camera / Upload**, or display one on another screen and take a photo. Do not make a real payment during a demo.
 
 ## Run automated tests
 
