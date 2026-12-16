@@ -39,10 +39,51 @@ def scan_history():
 @history_bp.route("/reports")
 @login_required
 def security_reports():
+    from datetime import datetime, timedelta
+
     user_signs = RegisteredSign.query.filter_by(user_id=current_user.id).all()
-    user_scans = ScanRecord.query.filter_by(user_id=current_user.id).order_by(
-        ScanRecord.created_at.desc()
-    ).all()
+    period = request.args.get("period", "all")
+    date_from = request.args.get("date_from", "").strip()
+    date_to = request.args.get("date_to", "").strip()
+
+    # Scan timestamps are stored in UTC. Use half-open UTC ranges so the
+    # selected end date is included for the entire day.
+    now = datetime.utcnow()
+    start_at = end_at = None
+    if date_from or date_to:
+        period = "custom"
+        try:
+            if date_from:
+                start_at = datetime.strptime(date_from, "%Y-%m-%d")
+            if date_to:
+                end_at = datetime.strptime(date_to, "%Y-%m-%d") + timedelta(days=1)
+            if start_at and end_at and start_at >= end_at:
+                date_error = "Start date must be on or before end date."
+                start_at = end_at = None
+                period = "all"
+            else:
+                date_error = None
+        except ValueError:
+            date_error = "Please enter valid dates."
+            start_at = end_at = None
+            period = "all"
+    else:
+        date_error = None
+        if period == "today":
+            start_at = datetime(now.year, now.month, now.day)
+        elif period == "7d":
+            start_at = datetime(now.year, now.month, now.day) - timedelta(days=6)
+        elif period == "30d":
+            start_at = datetime(now.year, now.month, now.day) - timedelta(days=29)
+        else:
+            period = "all"
+
+    scans_query = ScanRecord.query.filter_by(user_id=current_user.id)
+    if start_at:
+        scans_query = scans_query.filter(ScanRecord.created_at >= start_at)
+    if end_at:
+        scans_query = scans_query.filter(ScanRecord.created_at < end_at)
+    user_scans = scans_query.order_by(ScanRecord.created_at.desc()).all()
 
     total_scans = len(user_scans)
     matches = sum(1 for s in user_scans if s.result == "MATCH")
@@ -53,7 +94,7 @@ def security_reports():
     tamper_rate = round((tampering / total_scans) * 100, 1) if total_scans > 0 else 0.0
     retake_rate = round((retakes / total_scans) * 100, 1) if total_scans > 0 else 0.0
 
-    # Per-sign breakdown
+    # Per-sign breakdown uses the same filtered scan set as the summary cards.
     sign_stats = []
     for sign in user_signs:
         s_scans = [sc for sc in user_scans if sc.sign_id == sign.id]
@@ -82,4 +123,8 @@ def security_reports():
         retake_rate=retake_rate,
         sign_stats=sign_stats,
         recent_alerts=recent_alerts,
+        period=period,
+        date_from=date_from,
+        date_to=date_to,
+        date_error=date_error,
     )
