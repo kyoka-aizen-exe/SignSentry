@@ -15,6 +15,7 @@ class SignCameraCapture {
     this.retakeBtn = document.getElementById(opts.retakeBtnId);
     this.statusEl = document.getElementById(opts.statusId);
     this.submitBtn = document.getElementById(opts.submitBtnId);
+    this.dropZone = this.video ? this.video.closest(".camera-box") : null;
 
     this.stream = null;
     this.capturedBlob = null;
@@ -41,6 +42,59 @@ class SignCameraCapture {
     if (this.fileInput) {
       this.fileInput.addEventListener("change", (e) => this.handleFileSelect(e));
     }
+
+    // Accept images dragged from File Explorer, WhatsApp, or another browser tab.
+    if (this.dropZone) {
+      this.dropZone.addEventListener("dragenter", (e) => this._onDragOver(e));
+      this.dropZone.addEventListener("dragover", (e) => this._onDragOver(e));
+      this.dropZone.addEventListener("dragleave", (e) => this._onDragLeave(e));
+      this.dropZone.addEventListener("drop", (e) => this._onDrop(e));
+      this.dropZone.style.cursor = "copy";
+      this.dropZone.setAttribute("aria-label", "Drop an image here to upload it");
+      this.dropZone.setAttribute("tabindex", "0");
+      this.dropZone.addEventListener("keydown", (e) => {
+        if ((e.key === "Enter" || e.key === " ") && this.fileInput) {
+          e.preventDefault();
+          this.fileInput.click();
+        }
+      });
+    }
+  }
+
+  _onDragOver(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    if (this.dropZone) {
+      this.dropZone.style.outline = "2px dashed var(--accent, #14b8a6)";
+      this.dropZone.style.outlineOffset = "-6px";
+      this.dropZone.style.backgroundColor = "rgba(20, 184, 166, 0.10)";
+    }
+  }
+
+  _onDragLeave(event) {
+    event.preventDefault();
+    if (event.relatedTarget && this.dropZone && this.dropZone.contains(event.relatedTarget)) return;
+    this._clearDropHighlight();
+  }
+
+  _clearDropHighlight() {
+    if (!this.dropZone) return;
+    this.dropZone.style.outline = "";
+    this.dropZone.style.outlineOffset = "";
+    this.dropZone.style.backgroundColor = "";
+  }
+
+  _onDrop(event) {
+    event.preventDefault();
+    event.stopPropagation();
+    this._clearDropHighlight();
+    const files = event.dataTransfer && event.dataTransfer.files;
+    if (!files || !files.length) {
+      this._setStatus("Drop an image file here. Drag the actual photo, not its message link.", true);
+      return;
+    }
+    this._useFile(files[0]);
   }
 
   async startCamera() {
@@ -146,8 +200,29 @@ class SignCameraCapture {
   handleFileSelect(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
+    this._useFile(file);
+  }
+
+  _useFile(file) {
+    if (!file.type || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+      this._setStatus("Please choose a PNG, JPG/JPEG, or WEBP image file.", true);
+      if (this.fileInput) this.fileInput.value = "";
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      this._setStatus("This image is larger than 10 MB. Choose a smaller image.", true);
+      if (this.fileInput) this.fileInput.value = "";
+      return;
+    }
     this.stopCamera();
     this.capturedBlob = file;
+
+    // Assign dropped files to the form input so both registration and verification submit them.
+    if (this.fileInput && typeof DataTransfer !== "undefined") {
+      const dt = new DataTransfer();
+      dt.items.add(file);
+      this.fileInput.files = dt.files;
+    }
 
     const url = URL.createObjectURL(file);
     this.previewImg.src = url;
