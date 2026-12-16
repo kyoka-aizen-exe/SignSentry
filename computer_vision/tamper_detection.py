@@ -95,6 +95,16 @@ def classify_result(
             "QR payment information changed compared with the registered sign."
         ]
 
+    if sticker_res.get("occlusion_detected"):
+        return "POSSIBLE TAMPERING", [
+            "Printed content appears covered or occluded compared with the registered sign."
+        ]
+
+    if sticker_res.get("sticker_boundary_detected"):
+        return "POSSIBLE TAMPERING", [
+            "A new sticker-like boundary or overlay was detected around the registered QR area."
+        ]
+
     qr_ssim = float(comparison_res.get("qr_ssim", 1.0))
     global_ssim = float(comparison_res.get("global_ssim", 1.0))
     surr_ssim = float(comparison_res.get("surrounding_ssim", 1.0))

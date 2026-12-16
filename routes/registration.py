@@ -214,15 +214,25 @@ def delete_sign(sign_id: int):
         abort(404)
 
     # Retention policy: delete reference image and all associated scan images + records
-    delete_upload_file(sign.reference_image_path)
+    deletion_failed = not delete_upload_file(sign.reference_image_path)
     for scan in sign.scans:
-        delete_upload_file(scan.current_image_path)
-        delete_upload_file(scan.aligned_image_path)
-        delete_upload_file(scan.difference_image_path)
-        delete_upload_file(scan.annotated_image_path)
+        if not delete_upload_file(scan.current_image_path):
+            deletion_failed = True
+        if not delete_upload_file(scan.aligned_image_path):
+            deletion_failed = True
+        if not delete_upload_file(scan.difference_image_path):
+            deletion_failed = True
+        if not delete_upload_file(scan.annotated_image_path):
+            deletion_failed = True
 
     name = sign.sign_name
     db.session.delete(sign)
     db.session.commit()
-    flash(f'"{name}" and its associated scan records have been deleted.', "info")
+    if deletion_failed:
+        flash(
+            f'"{name}" and its database records were deleted, but one or more image files could not be removed.',
+            "warning",
+        )
+    else:
+        flash(f'"{name}" and its associated scan records have been deleted.', "info")
     return redirect(url_for("registration.my_signs"))

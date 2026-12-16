@@ -72,13 +72,15 @@ def resolve_upload_path(rel_path: str) -> str:
     return abs_target
 
 
-def delete_upload_file(rel_path: str) -> None:
-    """Safely delete an uploaded file if it exists."""
+def delete_upload_file(rel_path: str) -> bool:
+    """Delete an uploaded file and report whether it was removed."""
     if not rel_path:
-        return
+        return True
     try:
         abs_path = resolve_upload_path(rel_path)
-        if os.path.isfile(abs_path):
-            os.remove(abs_path)
-    except Exception:
-        pass
+        if not os.path.isfile(abs_path):
+            return True
+        os.remove(abs_path)
+        return True
+    except (OSError, ValueError):
+        return False

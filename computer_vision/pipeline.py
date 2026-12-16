@@ -11,6 +11,33 @@ from computer_vision.tamper_detection import analyze_sticker_and_overlay, classi
 from computer_vision.visualization import generate_heatmap, generate_annotated_image
 
 
+def select_primary_qr(
+    detections: list[dict],
+    ref_qr_hash: str,
+    ref_qr_corners: list,
+) -> dict | None:
+    """Choose the exact registered QR when present, otherwise the nearest QR."""
+    for detection in detections:
+        if detection["hash"] == ref_qr_hash:
+            return detection
+
+    if not detections:
+        return None
+
+    if ref_qr_corners:
+        ref_points = np.asarray(ref_qr_corners, dtype=np.float32).reshape(-1, 2)
+        ref_center = ref_points.mean(axis=0)
+        return min(
+            detections,
+            key=lambda detection: np.linalg.norm(
+                np.asarray(detection["corners"], dtype=np.float32).mean(axis=0)
+                - ref_center
+            ),
+        )
+
+    return detections[0]
+
+
 def run_verification_pipeline(
     ref_image_abs: str,
     cur_image_abs: str,
@@ -66,8 +93,10 @@ def run_verification_pipeline(
             },
         }
 
-    # Pick the primary QR code (largest or matching location)
-    cur_qr = qr_detections[0]
+    # Pick the QR that matches the registered payload first. This prevents a
+    # second, larger QR code elsewhere in the photograph from being compared
+    # instead of the registered payment QR.
+    cur_qr = select_primary_qr(qr_detections, ref_qr_hash, ref_qr_corners)
     steps_log.append("Comparing QR information")
     qr_match = cur_qr["hash"] == ref_qr_hash
 

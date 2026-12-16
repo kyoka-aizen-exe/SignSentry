@@ -42,6 +42,11 @@ class Config:
     # Security & session settings
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
+    SESSION_COOKIE_SECURE = os.environ.get("SIGNSENTRY_SESSION_SECURE", "0").strip().lower() in {
+        "1",
+        "true",
+        "yes",
+    }
     REMEMBER_COOKIE_HTTPONLY = True
     REMEMBER_COOKIE_DURATION = timedelta(days=14)
     WTF_CSRF_ENABLED = True

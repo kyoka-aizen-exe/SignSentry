@@ -13,7 +13,7 @@ from flask import (
 from flask_login import login_required, current_user
 
 from models import db, RegisteredSign, ScanRecord
-from utils import validate_and_save_upload, resolve_upload_path
+from utils import validate_and_save_upload, resolve_upload_path, delete_upload_file
 from computer_vision.pipeline import run_verification_pipeline
 
 verification_bp = Blueprint("verification", __name__)
@@ -44,14 +44,18 @@ def _execute_scan(sign: RegisteredSign, image_file) -> ScanRecord:
     ref_abs = resolve_upload_path(sign.reference_image_path)
     cur_abs = resolve_upload_path(cur_rel)
 
-    res = run_verification_pipeline(
-        ref_image_abs=ref_abs,
-        cur_image_abs=cur_abs,
-        ref_qr_content=sign.reference_qr_content,
-        ref_qr_hash=sign.reference_qr_hash,
-        ref_qr_corners=sign.get_qr_coordinates(),
-        results_dir_abs=current_app.config["RESULTS_FOLDER"],
-    )
+    try:
+        res = run_verification_pipeline(
+            ref_image_abs=ref_abs,
+            cur_image_abs=cur_abs,
+            ref_qr_content=sign.reference_qr_content,
+            ref_qr_hash=sign.reference_qr_hash,
+            ref_qr_corners=sign.get_qr_coordinates(),
+            results_dir_abs=current_app.config["RESULTS_FOLDER"],
+        )
+    except Exception:
+        delete_upload_file(cur_rel)
+        raise
 
     record = ScanRecord(
         user_id=current_user.id,
@@ -67,8 +71,16 @@ def _execute_scan(sign: RegisteredSign, image_file) -> ScanRecord:
         reasons=json.dumps(res["reasons"]),
         metrics_json=json.dumps(res["metrics"]),
     )
-    db.session.add(record)
-    db.session.commit()
+    try:
+        db.session.add(record)
+        db.session.commit()
+    except Exception:
+        db.session.rollback()
+        delete_upload_file(cur_rel)
+        delete_upload_file(res["aligned_rel"])
+        delete_upload_file(res["diff_rel"])
+        delete_upload_file(res["annotated_rel"])
+        raise
     return record
 
 
@@ -115,6 +127,10 @@ def submit_scan():
         record = _execute_scan(sign, image_file)
     except ValueError as exc:
         flash(str(exc), "danger")
+        return redirect(url_for("verification.scan_page", sign_id=sign.id))
+    except Exception:
+        current_app.logger.exception("Verification pipeline error")
+        flash("An internal error occurred while processing the photograph.", "danger")
         return redirect(url_for("verification.scan_page", sign_id=sign.id))
 
     return redirect(url_for("verification.scan_result", scan_id=record.id))

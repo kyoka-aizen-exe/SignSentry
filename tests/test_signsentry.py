@@ -11,7 +11,8 @@ from app import create_app
 from config import TestConfig
 from models import db, User, RegisteredSign, ScanRecord
 from computer_vision.qr_detection import detect_qr_codes
-from computer_vision.pipeline import run_verification_pipeline
+from computer_vision.pipeline import run_verification_pipeline, select_primary_qr
+from computer_vision.tamper_detection import classify_result
 
 
 def make_payment_sign_image(
@@ -182,7 +183,6 @@ def test_cv_pipeline_five_core_scenarios(temp_env):
     res3 = run_verification_pipeline(
         ref_path, covered_path, ref_det["content"], ref_det["hash"], ref_det["corners"], results_dir
     )
-    assert res3["result"] in ("POSSIBLE TAMPERING", "RETAKE PHOTO"), f"Unexpected result: {res3}"
     assert res3["result"] == "POSSIBLE TAMPERING"
 
     # Test 4: Different camera angle (perspective warp) -> MATCH
@@ -245,6 +245,62 @@ def test_quality_and_edge_cases(temp_env):
         ref_path, no_qr_path, ref_det["content"], ref_det["hash"], ref_det["corners"], results_dir
     )
     assert res_no_qr["result"] == "RETAKE PHOTO"
+
+
+def test_occlusion_and_sticker_classification():
+    comparison = {
+        "qr_ssim": 0.9,
+        "global_ssim": 0.9,
+        "surrounding_ssim": 0.9,
+        "anomalous_area_ratio": 0.2,
+    }
+
+    result, reasons = classify_result(
+        qr_match=True,
+        comparison_res=comparison,
+        sticker_res={
+            "occlusion_detected": True,
+            "sticker_boundary_detected": False,
+        },
+    )
+    assert result == "POSSIBLE TAMPERING"
+    assert any("occluded" in reason.lower() for reason in reasons)
+
+    result, reasons = classify_result(
+        qr_match=True,
+        comparison_res=comparison,
+        sticker_res={
+            "occlusion_detected": False,
+            "sticker_boundary_detected": True,
+        },
+    )
+    assert result == "POSSIBLE TAMPERING"
+    assert any("sticker" in reason.lower() for reason in reasons)
+
+
+def test_primary_qr_selection_prefers_registered_hash():
+    registered = {
+        "hash": "registered",
+        "corners": [[100, 100], [300, 100], [300, 300], [100, 300]],
+    }
+    larger_other = {
+        "hash": "other",
+        "corners": [[500, 100], [900, 100], [900, 500], [500, 500]],
+    }
+
+    selected = select_primary_qr(
+        [larger_other, registered],
+        ref_qr_hash="registered",
+        ref_qr_corners=[[100, 100], [300, 100], [300, 300], [100, 300]],
+    )
+    assert selected is registered
+
+    nearest = select_primary_qr(
+        [larger_other, registered],
+        ref_qr_hash="missing",
+        ref_qr_corners=[[110, 110], [310, 110], [310, 310], [110, 310]],
+    )
+    assert nearest is registered
 
 
 def test_multiple_qr_detection():
