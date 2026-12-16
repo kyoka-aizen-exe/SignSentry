@@ -26,11 +26,12 @@
       <button type="button" id="captureBtn" class="btn btn-primary" style="display:none;">Capture Photo</button>
       <button type="button" id="retakeBtn" class="btn btn-secondary" style="display:none;">Retake</button>
       <label class="btn btn-secondary" style="cursor:pointer;">
-        Upload Image
-        <input type="file" id="imageInput" name="image" form="registerForm" accept="image/png,image/jpeg,image/webp" style="display:none;">
+        Use Phone Camera / Upload
+        <input type="file" id="imageInput" name="image" form="registerForm" accept="image/png,image/jpeg,image/webp" capture="environment" style="display:none;">
       </label>
     </div>
     <p id="camStatus" style="font-size:0.85rem; color:var(--text-muted); margin:0;"></p>
+    <p style="font-size:0.8rem; color:var(--text-muted); margin:8px 0 0;">On a phone using the laptop's Wi-Fi address, choose this upload option and take a photo. Live preview requires HTTPS.</p>
   </div>
 
   <div class="card">
