@@ -102,10 +102,13 @@ def classify_result(
 
     # With an identical decoded payload, low pixel SSIM inside the QR is not
     # sufficient evidence of tampering. Keep it as a diagnostic metric only.
+    # A phone photograph can produce very low pixel SSIM from moire,
+    # resampling, glare, paper texture, and perspective interpolation even
+    # after successful alignment. Do not flag on SSIM alone. Require both
+    # extremely poor similarity and a large anomalous region before warning.
     severe_surrounding_change = (
-        surr_ssim < 0.35
-        or (global_ssim < 0.40 and anom_ratio > 0.18)
-        or anom_ratio > 0.22
+        (surr_ssim < 0.12 and anom_ratio > 0.30)
+        or (global_ssim < 0.15 and anom_ratio > 0.30)
     )
 
     if severe_surrounding_change:
