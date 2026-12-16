@@ -8,6 +8,34 @@
   </div>
 </div>
 
+<div class="card" style="margin-bottom:20px;">
+  <h3 class="card-title">Filter Report by Date</h3>
+  <form method="get" action="{{ url_for('history.security_reports') }}" style="display:flex; flex-wrap:wrap; align-items:end; gap:12px;">
+    <div class="form-group" style="margin:0; min-width:170px;">
+      <label for="period">Quick range</label>
+      <select id="period" name="period" class="form-control" onchange="if(this.value !== 'custom') this.form.submit();">
+        <option value="all" {% if period == 'all' %}selected{% endif %}>All time</option>
+        <option value="today" {% if period == 'today' %}selected{% endif %}>Today</option>
+        <option value="7d" {% if period == '7d' %}selected{% endif %}>Last 7 days</option>
+        <option value="30d" {% if period == '30d' %}selected{% endif %}>Last 30 days</option>
+        <option value="custom" {% if period == 'custom' %}selected{% endif %}>Custom range</option>
+      </select>
+    </div>
+    <div class="form-group" style="margin:0; min-width:150px;">
+      <label for="date_from">From</label>
+      <input id="date_from" name="date_from" type="date" class="form-control" value="{{ date_from }}">
+    </div>
+    <div class="form-group" style="margin:0; min-width:150px;">
+      <label for="date_to">To</label>
+      <input id="date_to" name="date_to" type="date" class="form-control" value="{{ date_to }}">
+    </div>
+    <button type="submit" class="btn btn-primary">Apply Filter</button>
+    <a href="{{ url_for('history.security_reports') }}" class="btn btn-secondary">Clear</a>
+  </form>
+  {% if date_error %}<p style="color:var(--danger); margin:10px 0 0;">{{ date_error }}</p>{% endif %}
+  <small style="display:block; color:var(--text-muted); margin-top:10px;">The selected dates update all summary cards, per-sign totals, and recent alerts. Dates are interpreted using the scan timestamps stored by SignSentry (UTC).</small>
+</div>
+
 <div class="stats-grid">
   <div class="stat-card">
     <div class="stat-label">Total Scans</div>
