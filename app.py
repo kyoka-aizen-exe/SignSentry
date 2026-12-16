@@ -1,5 +1,5 @@
 import os
-from flask import Flask, render_template
+from flask import Flask, render_template, jsonify, request
 from flask_wtf.csrf import CSRFProtect
 
 from config import Config
@@ -37,14 +37,23 @@ def create_app(config_class=Config) -> Flask:
     app.register_blueprint(verification_bp)
     app.register_blueprint(history_bp)
 
+    @app.get("/health")
+    def health():
+        """Small unauthenticated endpoint for checking local/LAN connectivity."""
+        return jsonify({"status": "ok", "app": "SignSentry"})
+
     @app.errorhandler(413)
     def file_too_large(_err):
+        message = "The uploaded image exceeds the 10 MB maximum file size limit."
+        # The verification page expects JSON from fetch(), not an HTML error page.
+        if request.path == "/api/verify":
+            return jsonify({"error": message}), 413
         return (
             render_template(
                 "error.html",
                 code=413,
                 title="File Too Large",
-                message="The uploaded image exceeds the 10 MB maximum file size limit.",
+                message=message,
             ),
             413,
         )
