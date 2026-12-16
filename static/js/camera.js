@@ -44,8 +44,22 @@ class SignCameraCapture {
   }
 
   async startCamera() {
+    // Browsers only expose the live camera API on secure origins (HTTPS or localhost).
+    // A phone opening the laptop's private Wi-Fi IP over HTTP should use the camera
+    // file picker instead; the file input has capture="environment" in the templates.
+    if (window.isSecureContext === false) {
+      this._setStatus(
+        "Live camera preview needs HTTPS. On this phone, tap Upload Image and choose Take Photo to use the rear camera.",
+        true
+      );
+      return;
+    }
+
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this._setStatus("Camera API is not supported in this browser. Please upload an image file instead.", true);
+      this._setStatus(
+        "Live camera preview is unavailable in this browser. Tap Upload Image and take or choose a photo instead.",
+        true
+      );
       return;
     }
 
