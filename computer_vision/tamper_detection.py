@@ -80,40 +80,45 @@ def classify_result(
     sticker_res: dict,
 ) -> tuple[str, list[str]]:
     """
-    Produce final classification among the 3 allowed outcomes:
-      - MATCH
-      - POSSIBLE TAMPERING
-      (RETAKE PHOTO is handled earlier when quality/QR/alignment fails.)
+    Classify the scan conservatively.
+
+    A decoded QR payload match is stronger evidence of QR-content identity than
+    pixel-level QR SSIM. Camera sampling, perspective interpolation, blur, and
+    display/print texture can make QR SSIM very low for a genuine photograph.
+    Sticker/edge heuristics are experimental and must not independently reject
+    a scan when the decoded payload matches.
     """
     reasons = []
-    tampering = False
 
     if not qr_match:
-        tampering = True
-        reasons.append("QR payment information changed compared with the registered sign.")
+        return "POSSIBLE TAMPERING", [
+            "QR payment information changed compared with the registered sign."
+        ]
 
-    qr_ssim = comparison_res["qr_ssim"]
-    global_ssim = comparison_res["global_ssim"]
-    surr_ssim = comparison_res["surrounding_ssim"]
-    anom_ratio = comparison_res["anomalous_area_ratio"]
+    qr_ssim = float(comparison_res.get("qr_ssim", 1.0))
+    global_ssim = float(comparison_res.get("global_ssim", 1.0))
+    surr_ssim = float(comparison_res.get("surrounding_ssim", 1.0))
+    anom_ratio = float(comparison_res.get("anomalous_area_ratio", 0.0))
 
+    # With an identical decoded payload, low pixel SSIM inside the QR is not
+    # sufficient evidence of tampering. Keep it as a diagnostic metric only.
+    severe_surrounding_change = (
+        surr_ssim < 0.35
+        or (global_ssim < 0.40 and anom_ratio > 0.18)
+        or anom_ratio > 0.22
+    )
+
+    if severe_surrounding_change:
+        return "POSSIBLE TAMPERING", [
+            "The decoded QR information matches, but substantial changes were detected in the surrounding sign. Please inspect the comparison images."
+        ]
+
+    reasons.append(
+        "The decoded QR information matches the registered reference. Minor visual differences may be caused by camera angle, lighting, focus, or image texture."
+    )
     if qr_ssim < 0.62:
-        tampering = True
-        reasons.append("QR visual pattern differs significantly from the registered reference.")
+        reasons.append(
+            "QR pixel similarity was low, but this was not treated as tampering because the QR payload decoded to the registered value."
+        )
 
-    if sticker_res["sticker_boundary_detected"]:
-        tampering = True
-        reasons.append("A suspicious overlay or sticker boundary was detected around the QR area.")
-
-    if sticker_res["occlusion_detected"]:
-        tampering = True
-        reasons.append("Part of the original printed sign appears covered or occluded.")
-
-    if surr_ssim < 0.72 or (global_ssim < 0.74 and anom_ratio > 0.03) or anom_ratio > 0.055:
-        tampering = True
-        reasons.append("Significant visual differences were detected in the surrounding printed sign area.")
-
-    if tampering:
-        return "POSSIBLE TAMPERING", reasons
-
-    return "MATCH", ["The photographed sign appears consistent with the registered reference."]
+    return "MATCH", reasons
