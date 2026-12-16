@@ -18,6 +18,8 @@
       <div id="camPlaceholder" class="camera-placeholder">
         <p style="margin:0 0 8px;">No photograph captured yet.</p>
         <small>Use your device camera or upload an existing photo (PNG, JPG, WEBP).</small>
+        <p style="margin:14px 0 0; color:var(--accent-secondary); font-weight:600;">Or drag and drop an image here</p>
+        <small>PNG, JPG/JPEG, WEBP · Maximum 10 MB</small>
       </div>
     </div>
 
@@ -63,7 +65,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/camera.js') }}"></script>
+<script src="{{ url_for('static', filename='js/camera.js') }}?v=2"></script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
   new SignCameraCapture({
