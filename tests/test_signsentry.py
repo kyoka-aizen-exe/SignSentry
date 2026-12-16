@@ -331,3 +331,34 @@ def test_auth_isolation_and_routes(temp_env):
     with app.app_context():
         assert RegisteredSign.query.count() == 0
         assert ScanRecord.query.count() == 0
+
+
+
+def test_health_endpoint(temp_env):
+    app, _ = temp_env
+    response = app.test_client().get("/health")
+    assert response.status_code == 200
+    assert response.get_json() == {"status": "ok", "app": "SignSentry"}
+
+
+def test_login_rejects_external_and_protocol_relative_next_urls(temp_env):
+    app, _ = temp_env
+    client = app.test_client()
+    _register_and_login(client, email="redirect@example.com", business="Redirect Shop")
+    client.post("/logout")
+
+    # A local path may be used as a post-login destination.
+    safe = client.post(
+        "/login?next=/history",
+        data={"email": "redirect@example.com", "password": "Password123!"},
+    )
+    assert safe.status_code == 302
+    assert safe.headers["Location"].endswith("/history")
+
+    client.post("/logout")
+    unsafe = client.post(
+        "/login?next=//example.com",
+        data={"email": "redirect@example.com", "password": "Password123!"},
+    )
+    assert unsafe.status_code == 302
+    assert unsafe.headers["Location"].endswith("/dashboard")
