@@ -86,9 +86,16 @@ If Windows Firewall asks whether Python can accept network connections, allow it
 
 ### Using the phone camera
 
-- The **Use Phone Camera / Upload** control asks mobile browsers to prefer the rear camera. Depending on the phone/browser it may show a camera option or a photo picker.
-- When opening the app by a private Wi-Fi IP over plain HTTP, the browser may block the live **Open Camera** preview because `getUserMedia()` requires a secure context (HTTPS, or localhost on the same device).
-- For this local-network demo, use **Use Phone Camera / Upload**, take the photo, confirm its preview, then submit it. Live preview can be enabled when the app is served through HTTPS.
+The registration and verification pages provide four photo options:
+
+- **Scan with Camera** opens a live rear-camera preview on HTTPS or localhost. On browsers that support the native `BarcodeDetector` API, SignSentry shows when one or more QR codes are visible. The browser does not display or log the QR payload.
+- **Capture Full Sign Photo** saves the complete camera frame. Keep the QR, merchant name/logo, sticker, and surrounding area in view; do not crop to only the QR, because the server's visual tamper checks need the full sign.
+- **Take Photo** opens the phone's native camera picker using the rear-camera capture hint.
+- **Choose from Gallery** opens the device's normal image picker for an existing PNG, JPG/JPEG, or WEBP file.
+
+Live QR detection is a convenience indicator only. The server still decodes the submitted image and runs the verification pipeline. If a browser does not support live QR detection, manual photo capture and server-side QR decoding remain available.
+
+When opening the app from a phone using a private Wi-Fi IP over plain HTTP, the browser may block live camera preview because `getUserMedia()` requires a secure context (HTTPS, or localhost on the same device). In that case, use **Take Photo** or **Choose from Gallery**. Live preview can be enabled when the app is served through HTTPS.
 
 ## Test the complete flow
 

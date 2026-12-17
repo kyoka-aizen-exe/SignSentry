@@ -17,6 +17,9 @@ document.addEventListener("DOMContentLoaded", () => {
     captureBtnId: "captureBtn",
     retakeBtnId: "retakeBtn",
     statusId: "camStatus",
+    qrStatusId: "qrScanStatus",
+    takePhotoBtnId: "takePhotoBtn",
+    galleryBtnId: "galleryBtn",
     submitBtnId: "verifySubmitBtn",
   });
 

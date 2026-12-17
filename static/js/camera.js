@@ -1,7 +1,9 @@
 /**
- * SignSentry Camera & File Upload Handler
- * Uses getUserMedia with rear-facing (environment) preference on mobile,
- * with graceful fallback to standard file upload if camera is unavailable or denied.
+ * SignSentry camera, QR-preview, and image-upload controller.
+ *
+ * Browser QR detection is a convenience only. The complete photograph is
+ * always submitted so the server can run the authoritative QR and visual
+ * tamper checks against the stored reference image.
  */
 class SignCameraCapture {
   constructor(opts) {
@@ -13,20 +15,45 @@ class SignCameraCapture {
     this.openCamBtn = document.getElementById(opts.openCamBtnId);
     this.captureBtn = document.getElementById(opts.captureBtnId);
     this.retakeBtn = document.getElementById(opts.retakeBtnId);
+    this.takePhotoBtn = document.getElementById(opts.takePhotoBtnId);
+    this.galleryBtn = document.getElementById(opts.galleryBtnId);
     this.statusEl = document.getElementById(opts.statusId);
+    this.qrStatusEl = document.getElementById(opts.qrStatusId);
     this.submitBtn = document.getElementById(opts.submitBtnId);
     this.dropZone = this.video ? this.video.closest(".camera-box") : null;
 
     this.stream = null;
     this.capturedBlob = null;
+    this.previewUrl = null;
+    this.barcodeDetector = null;
+    this.scanTimer = null;
+    this.scanActive = false;
+    this.detectedQrCount = 0;
 
     this._bindEvents();
+    window.addEventListener("pagehide", () => this.stopCamera(), { once: true });
   }
 
-  _setStatus(msg, isError = false) {
+  _setStatus(message, isError = false) {
     if (!this.statusEl) return;
-    this.statusEl.textContent = msg;
+    this.statusEl.textContent = message;
     this.statusEl.style.color = isError ? "#FCA5A5" : "#94A3B8";
+  }
+
+  _setQrStatus(message, state = "info") {
+    if (!this.qrStatusEl) return;
+    this.qrStatusEl.textContent = message;
+    this.qrStatusEl.dataset.state = state;
+    const statusClasses = ["alert-success", "alert-info", "alert-warning", "alert-danger"];
+    this.qrStatusEl.classList.remove(...statusClasses);
+    const classForState = {
+      success: "alert-success",
+      warning: "alert-warning",
+      error: "alert-danger",
+      info: "alert-info",
+    };
+    this.qrStatusEl.classList.add(classForState[state] || "alert-info");
+    this.qrStatusEl.setAttribute("aria-live", "polite");
   }
 
   _bindEvents() {
@@ -39,26 +66,44 @@ class SignCameraCapture {
     if (this.retakeBtn) {
       this.retakeBtn.addEventListener("click", () => this.retake());
     }
+    if (this.takePhotoBtn) {
+      this.takePhotoBtn.addEventListener("click", () => this._openNativePicker(true));
+    }
+    if (this.galleryBtn) {
+      this.galleryBtn.addEventListener("click", () => this._openNativePicker(false));
+    }
     if (this.fileInput) {
-      this.fileInput.addEventListener("change", (e) => this.handleFileSelect(e));
+      this.fileInput.addEventListener("change", (event) => this.handleFileSelect(event));
     }
 
     // Accept images dragged from File Explorer, WhatsApp, or another browser tab.
     if (this.dropZone) {
-      this.dropZone.addEventListener("dragenter", (e) => this._onDragOver(e));
-      this.dropZone.addEventListener("dragover", (e) => this._onDragOver(e));
-      this.dropZone.addEventListener("dragleave", (e) => this._onDragLeave(e));
-      this.dropZone.addEventListener("drop", (e) => this._onDrop(e));
+      this.dropZone.addEventListener("dragenter", (event) => this._onDragOver(event));
+      this.dropZone.addEventListener("dragover", (event) => this._onDragOver(event));
+      this.dropZone.addEventListener("dragleave", (event) => this._onDragLeave(event));
+      this.dropZone.addEventListener("drop", (event) => this._onDrop(event));
       this.dropZone.style.cursor = "copy";
       this.dropZone.setAttribute("aria-label", "Drop an image here to upload it");
       this.dropZone.setAttribute("tabindex", "0");
-      this.dropZone.addEventListener("keydown", (e) => {
-        if ((e.key === "Enter" || e.key === " ") && this.fileInput) {
-          e.preventDefault();
-          this.fileInput.click();
+      this.dropZone.addEventListener("keydown", (event) => {
+        if ((event.key === "Enter" || event.key === " ") && this.galleryBtn) {
+          event.preventDefault();
+          this.galleryBtn.click();
         }
       });
     }
+  }
+
+  _openNativePicker(useCamera) {
+    if (!this.fileInput) return;
+    // One named input is shared by both actions, so only one image is posted.
+    // The capture attribute is a browser hint; browser UI can vary by device.
+    if (useCamera) {
+      this.fileInput.setAttribute("capture", "environment");
+    } else {
+      this.fileInput.removeAttribute("capture");
+    }
+    this.fileInput.click();
   }
 
   _onDragOver(event) {
@@ -94,32 +139,27 @@ class SignCameraCapture {
       this._setStatus("Drop an image file here. Drag the actual photo, not its message link.", true);
       return;
     }
-    this._useFile(files[0]);
+    this._useFile(files[0], true);
   }
 
   async startCamera() {
-    // Browsers only expose the live camera API on secure origins (HTTPS or localhost).
-    // A phone opening the laptop's private Wi-Fi IP over HTTP should use the camera
-    // file picker instead; the file input has capture="environment" in the templates.
+    // Live camera access requires HTTPS or localhost. Native camera capture and
+    // gallery selection remain available over a private-network HTTP address.
     if (window.isSecureContext === false) {
-      this._setStatus(
-        "Live camera preview needs HTTPS. On this phone, tap Upload Image and choose Take Photo to use the rear camera.",
-        true
-      );
+      this._setStatus("Live camera preview needs HTTPS. Use Take Photo to open your phone camera, or choose an image from the gallery.", true);
+      this._setQrStatus("Live preview is blocked on this non-HTTPS address. The photo upload options still work.", "warning");
       return;
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      this._setStatus(
-        "Live camera preview is unavailable in this browser. Tap Upload Image and take or choose a photo instead.",
-        true
-      );
+      this._setStatus("Live camera preview is unavailable in this browser. Use Take Photo or Choose from Gallery instead.", true);
+      this._setQrStatus("This browser does not provide live camera access. Photo upload is still available.", "warning");
       return;
     }
 
     try {
       this.stopCamera();
-      this.stream = await navigator.mediaDevices.getUserMedia({
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: {
           facingMode: { ideal: "environment" },
           width: { ideal: 1280 },
@@ -128,115 +168,222 @@ class SignCameraCapture {
         audio: false,
       });
 
-      this.video.srcObject = this.stream;
+      this.stream = stream;
+      this.video.srcObject = stream;
       this.video.style.display = "block";
       if (this.previewImg) this.previewImg.style.display = "none";
       if (this.placeholder) this.placeholder.style.display = "none";
+      this._revokePreviewUrl();
 
       this.capturedBlob = null;
+      this.detectedQrCount = 0;
+      if (this.fileInput) this.fileInput.value = "";
       if (this.captureBtn) this.captureBtn.style.display = "inline-flex";
       if (this.retakeBtn) this.retakeBtn.style.display = "none";
       if (this.submitBtn) this.submitBtn.disabled = true;
 
-      this._setStatus("Camera active. Frame the entire payment sign clearly and press Capture.");
-    } catch (err) {
-      this._setStatus(
-        "Camera permission denied or unavailable. You can still upload a photograph from your device.",
-        true
-      );
+      await this.video.play();
+      this._setStatus("Camera active. Keep the complete payment sign in frame, then capture the full photo.");
+      await this._startQrDetection();
+    } catch (error) {
+      this.stopCamera();
+      this._setStatus("Camera permission was denied or the camera is unavailable. You can still take or upload a photo.", true);
+      this._setQrStatus("Could not start live QR preview. Use Take Photo or Choose from Gallery instead.", "warning");
+    }
+  }
+
+  async _startQrDetection() {
+    this._stopQrDetection();
+    if (typeof window.BarcodeDetector !== "function") {
+      this._setQrStatus("Camera is ready. Automatic on-screen QR detection is not supported here; capture the full sign and SignSentry will decode it on the server.", "warning");
+      return;
+    }
+
+    try {
+      if (typeof window.BarcodeDetector.getSupportedFormats === "function") {
+        const formats = await window.BarcodeDetector.getSupportedFormats();
+        if (!formats.includes("qr_code")) {
+          this._setQrStatus("This browser cannot preview QR codes live. Capture the full sign; the server will decode it.", "warning");
+          return;
+        }
+      }
+
+      this.barcodeDetector = new window.BarcodeDetector({ formats: ["qr_code"] });
+      this.scanActive = true;
+      this._setQrStatus("Looking for a QR code… Keep the entire sign visible in the frame.", "info");
+
+      const scanFrame = async () => {
+        if (!this.scanActive || !this.stream) return;
+        if (!this.video || this.video.readyState < 2) {
+          this.scanTimer = window.setTimeout(scanFrame, 300);
+          return;
+        }
+
+        try {
+          // Do not display or log the raw QR value; it may contain payment details.
+          const detections = await this.barcodeDetector.detect(this.video);
+          this.detectedQrCount = detections.length;
+          if (detections.length === 1) {
+            this._setQrStatus("QR code detected. Keep the QR, logo, and full sticker visible, then capture the complete sign.", "success");
+          } else if (detections.length > 1) {
+            this._setQrStatus(`${detections.length} QR codes detected. Capture the full sign; you can choose the correct code if prompted.`, "success");
+          } else {
+            this._setQrStatus("Looking for a QR code… Move closer, reduce glare, and keep the code in focus.", "info");
+          }
+        } catch (error) {
+          this._stopQrDetection();
+          this._setQrStatus("Live QR preview is unavailable. Capture the full sign; SignSentry will decode it on the server.", "warning");
+          return;
+        }
+
+        if (this.scanActive) this.scanTimer = window.setTimeout(scanFrame, 300);
+      };
+
+      scanFrame();
+    } catch (error) {
+      this._stopQrDetection();
+      this._setQrStatus("Live QR preview could not start. Capture the full sign; SignSentry will decode it on the server.", "warning");
+    }
+  }
+
+  _stopQrDetection() {
+    this.scanActive = false;
+    if (this.scanTimer !== null) {
+      window.clearTimeout(this.scanTimer);
+      this.scanTimer = null;
     }
   }
 
   stopCamera() {
+    this._stopQrDetection();
     if (this.stream) {
-      this.stream.getTracks().forEach((t) => t.stop());
+      this.stream.getTracks().forEach((track) => track.stop());
       this.stream = null;
     }
     if (this.video) {
+      this.video.pause();
       this.video.srcObject = null;
       this.video.style.display = "none";
     }
   }
 
+  _revokePreviewUrl() {
+    if (this.previewUrl) {
+      URL.revokeObjectURL(this.previewUrl);
+      this.previewUrl = null;
+    }
+  }
+
+  _clearSelectedImage() {
+    this.capturedBlob = null;
+    if (this.fileInput) this.fileInput.value = "";
+    if (this.previewImg) this.previewImg.style.display = "none";
+    if (this.placeholder) this.placeholder.style.display = "flex";
+    if (this.submitBtn) this.submitBtn.disabled = true;
+    this._revokePreviewUrl();
+  }
+
+  _showPreview(blob) {
+    this._revokePreviewUrl();
+    this.previewUrl = URL.createObjectURL(blob);
+    if (this.previewImg) {
+      this.previewImg.src = this.previewUrl;
+      this.previewImg.style.display = "block";
+    }
+    if (this.placeholder) this.placeholder.style.display = "none";
+  }
+
   capturePhoto() {
-    if (!this.video || !this.video.videoWidth) return;
+    if (!this.video || !this.canvas || !this.video.videoWidth || !this.video.videoHeight) {
+      this._setStatus("The camera is not ready yet. Wait for the preview, then capture again.", true);
+      return;
+    }
+
     this.canvas.width = this.video.videoWidth;
     this.canvas.height = this.video.videoHeight;
-    const ctx = this.canvas.getContext("2d");
-    ctx.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
+    const context = this.canvas.getContext("2d");
+    if (!context) {
+      this._setStatus("Could not capture the camera frame. Please use Take Photo or upload an image.", true);
+      return;
+    }
+    context.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
 
-    this.canvas.toBlob(
-      (blob) => {
-        if (!blob) return;
-        this.capturedBlob = blob;
-        const url = URL.createObjectURL(blob);
-        this.previewImg.src = url;
-        this.previewImg.style.display = "block";
-        this.stopCamera();
+    this.canvas.toBlob((blob) => {
+      if (!blob) {
+        this._setStatus("The photo could not be prepared. Please capture again.", true);
+        return;
+      }
+      this.capturedBlob = blob;
+      this._showPreview(blob);
+      this.stopCamera();
 
-        if (this.captureBtn) this.captureBtn.style.display = "none";
-        if (this.retakeBtn) this.retakeBtn.style.display = "inline-flex";
-        if (this.submitBtn) this.submitBtn.disabled = false;
-        this._setStatus("Photograph captured. Review the preview and submit when ready.");
+      if (this.captureBtn) this.captureBtn.style.display = "none";
+      if (this.retakeBtn) this.retakeBtn.style.display = "inline-flex";
+      if (this.submitBtn) this.submitBtn.disabled = false;
+      this._setStatus("Full sign photo captured. Review it, then submit for verification or registration.");
+      this._setQrStatus("The complete photograph will be checked by SignSentry's QR and visual tamper-detection pipeline.", "success");
 
-        // Sync captured blob into fileInput via DataTransfer so standard form posts also work
-        if (this.fileInput && typeof DataTransfer !== "undefined") {
-          const dt = new DataTransfer();
-          dt.items.add(new File([blob], "camera_capture.jpg", { type: "image/jpeg" }));
-          this.fileInput.files = dt.files;
-        }
-      },
-      "image/jpeg",
-      0.92
-    );
+      // Keep standard multipart registration submissions compatible with camera capture.
+      if (this.fileInput && typeof DataTransfer !== "undefined") {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([blob], "camera_capture.jpg", { type: "image/jpeg" }));
+        this.fileInput.files = transfer.files;
+      }
+    }, "image/jpeg", 0.92);
   }
 
   retake() {
     this.capturedBlob = null;
     if (this.fileInput) this.fileInput.value = "";
+    if (this.previewImg) this.previewImg.style.display = "none";
+    if (this.placeholder) this.placeholder.style.display = "flex";
+    if (this.submitBtn) this.submitBtn.disabled = true;
+    this._revokePreviewUrl();
+    this._setQrStatus("Ready to scan another sign photo.", "info");
     this.startCamera();
   }
 
   handleFileSelect(event) {
     const file = event.target.files && event.target.files[0];
     if (!file) return;
-    this._useFile(file);
+    if (this.fileInput) this.fileInput.removeAttribute("capture");
+    this._useFile(file, false);
   }
 
-  _useFile(file) {
-    if (!file.type || !["image/png", "image/jpeg", "image/webp"].includes(file.type)) {
+  _useFile(file, cameFromDrop = false) {
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp"];
+    if (!file.type || !allowedTypes.includes(file.type)) {
+      this._clearSelectedImage();
       this._setStatus("Please choose a PNG, JPG/JPEG, or WEBP image file.", true);
-      if (this.fileInput) this.fileInput.value = "";
+      this._setQrStatus("Unsupported file type. Please choose a PNG, JPG/JPEG, or WEBP image.", "warning");
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
+      this._clearSelectedImage();
       this._setStatus("This image is larger than 10 MB. Choose a smaller image.", true);
-      if (this.fileInput) this.fileInput.value = "";
+      this._setQrStatus("This image exceeds the 10 MB upload limit.", "warning");
       return;
     }
+
     this.stopCamera();
     this.capturedBlob = file;
-
-    // Assign dropped files to the form input so both registration and verification submit them.
-    if (this.fileInput && typeof DataTransfer !== "undefined") {
-      const dt = new DataTransfer();
-      dt.items.add(file);
-      this.fileInput.files = dt.files;
+    if (cameFromDrop && this.fileInput && typeof DataTransfer !== "undefined") {
+      const transfer = new DataTransfer();
+      transfer.items.add(file);
+      this.fileInput.files = transfer.files;
     }
 
-    const url = URL.createObjectURL(file);
-    this.previewImg.src = url;
-    this.previewImg.style.display = "block";
-    if (this.placeholder) this.placeholder.style.display = "none";
+    this._showPreview(file);
     if (this.captureBtn) this.captureBtn.style.display = "none";
     if (this.retakeBtn) this.retakeBtn.style.display = "none";
     if (this.submitBtn) this.submitBtn.disabled = false;
-    this._setStatus(`Selected file: ${file.name}`);
+    this._setStatus(`Selected image: ${file.name}`);
+    this._setQrStatus("Image selected. SignSentry will decode its QR code and compare the complete sign photo.", "success");
   }
 
   getImageFile() {
     if (this.capturedBlob) {
-      if (this.capturedBlob instanceof File) return this.capturedBlob;
+      if (typeof File !== "undefined" && this.capturedBlob instanceof File) return this.capturedBlob;
       return new File([this.capturedBlob], "camera_capture.jpg", { type: "image/jpeg" });
     }
     if (this.fileInput && this.fileInput.files && this.fileInput.files[0]) {

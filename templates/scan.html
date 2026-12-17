@@ -31,17 +31,18 @@
     </div>
 
     <div class="camera-controls">
-      <button type="button" id="openCamBtn" class="btn btn-secondary">Open Camera</button>
-      <button type="button" id="captureBtn" class="btn btn-primary" style="display:none;">Capture Photo</button>
-      <button type="button" id="retakeBtn" class="btn btn-secondary" style="display:none;">Retake</button>
-      <label class="btn btn-secondary" style="cursor:pointer;">
-        Use Phone Camera / Upload
-        <input type="file" id="imageInput" name="image" form="verifyForm" accept="image/png,image/jpeg,image/webp" capture="environment" style="display:none;">
-      </label>
+      <button type="button" id="openCamBtn" class="btn btn-secondary">Scan with Camera</button>
+      <button type="button" id="captureBtn" class="btn btn-primary" style="display:none;">Capture Full Sign Photo</button>
+      <button type="button" id="retakeBtn" class="btn btn-secondary" style="display:none;">Scan Again</button>
+      <button type="button" id="takePhotoBtn" class="btn btn-secondary">Take Photo</button>
+      <button type="button" id="galleryBtn" class="btn btn-secondary">Choose from Gallery</button>
+      <input type="file" id="imageInput" name="image" form="verifyForm" accept="image/png,image/jpeg,image/webp" style="display:none;">
     </div>
+    <p id="qrScanStatus" class="alert alert-info" role="status" aria-live="polite" style="font-size:0.84rem; margin:0 0 12px;">
+      Ready. Scan with the live camera, take a photo, or choose an image from your gallery.
+    </p>
     <p id="camStatus" style="font-size:0.85rem; color:var(--text-muted); margin:0;"></p>
-    <p style="font-size:0.8rem; color:var(--text-muted); margin:8px 0 0;">On a phone using the laptop's Wi-Fi address, choose this upload option and take a photo. Live preview requires HTTPS.</p>
-  </div>
+    <p style="font-size:0.8rem; color:var(--text-muted); margin:8px 0 0;">Keep the entire sign in the photograph. On a phone using a local HTTP address, use Take Photo or Gallery; live preview requires HTTPS.</p>  </div>
 
   <div class="card">
     <h3 class="card-title">2. Select Registered Sign &amp; Verify</h3>
@@ -84,6 +85,6 @@
 {% endif %}
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/camera.js') }}?v=2"></script>
+<script src="{{ url_for('static', filename='js/camera.js') }}?v=3"></script>
 <script src="{{ url_for('static', filename='js/verify.js') }}"></script>
 {% endblock %}
