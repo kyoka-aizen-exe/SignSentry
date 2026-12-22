@@ -1,6 +1,7 @@
 import os
 from flask import Flask, render_template, jsonify, request
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from config import Config
 from models import db
@@ -16,6 +17,17 @@ csrf = CSRFProtect()
 def create_app(config_class=Config) -> Flask:
     app = Flask(__name__)
     app.config.from_object(config_class)
+    if app.config.get("ENVIRONMENT") == "production" and not os.environ.get("SIGNSENTRY_SECRET_KEY"):
+        raise RuntimeError("SIGNSENTRY_SECRET_KEY must be set when SIGNSENTRY_ENV=production.")
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    app.config["PREFERRED_URL_SCHEME"] = "https" if app.config.get("SESSION_COOKIE_SECURE") else "http"
+
+    @app.after_request
+    def add_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "no-referrer")
+        return response
 
     # Ensure required directories exist
     os.makedirs(os.path.join(app.root_path, "instance"), exist_ok=True)
@@ -90,7 +102,7 @@ def create_app(config_class=Config) -> Flask:
 
 if __name__ == "__main__":
     application = create_app()
-    host = os.environ.get("SIGNSENTRY_HOST", "0.0.0.0")
+    host = os.environ.get("SIGNSENTRY_HOST", "127.0.0.1")
     port = int(os.environ.get("SIGNSENTRY_PORT", "5000"))
     debug = os.environ.get("SIGNSENTRY_DEBUG", "0").strip().lower() in {"1", "true", "yes"}
     # Keep the interactive debugger off by default, especially when LAN access is enabled.

@@ -418,6 +418,29 @@ def test_health_endpoint(temp_env):
     assert response.get_json() == {"status": "ok", "app": "SignSentry"}
 
 
+def test_security_headers_and_secure_cookies(temp_env):
+    _, tmp_dir = temp_env
+
+    class SecureTestConfig(TestConfig):
+        UPLOAD_FOLDER = os.path.join(tmp_dir, "secure-uploads")
+        REFERENCE_FOLDER = os.path.join(UPLOAD_FOLDER, "reference")
+        SCANS_FOLDER = os.path.join(UPLOAD_FOLDER, "scans")
+        RESULTS_FOLDER = os.path.join(UPLOAD_FOLDER, "results")
+        SESSION_COOKIE_SECURE = True
+        REMEMBER_COOKIE_SECURE = True
+
+    secure_app = create_app(SecureTestConfig)
+    secure_app.config.update(TESTING=False)
+    secure_client = secure_app.test_client()
+    response = secure_client.get("/health")
+
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+    assert response.headers["Referrer-Policy"] == "no-referrer"
+    assert secure_app.config["SESSION_COOKIE_SECURE"] is True
+    assert secure_app.config["REMEMBER_COOKIE_SECURE"] is True
+
+
 def test_login_rejects_external_and_protocol_relative_next_urls(temp_env):
     app, _ = temp_env
     client = app.test_client()

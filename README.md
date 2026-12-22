@@ -62,6 +62,16 @@ Start the app:
 python app.py
 ```
 
+For the production WSGI entrypoint, run the app only behind HTTPS:
+
+```powershell
+$env:SIGNSENTRY_ENV="production"
+$env:SIGNSENTRY_SESSION_SECURE="1"
+python serve.py
+```
+
+Keep the Waitress listener on loopback (`SIGNSENTRY_HOST=127.0.0.1`) and expose it through an HTTPS reverse proxy such as Caddy or IIS Application Request Routing. Do not expose `serve.py` directly to the internet. Set `SIGNSENTRY_UPLOAD_FOLDER` to a private persistent directory outside the web root and include it in backups and retention procedures.
+
 Open **http://127.0.0.1:5000** on the laptop. The first page is the SignSentry login screen. Choose **Create an account** to make a demo business account.
 
 The app creates its SQLite database at `instance/signsentry.db` and its uploaded images under `uploads/` automatically. Keep those folders on the same computer: this is local storage, not a hosted database or cloud image store.

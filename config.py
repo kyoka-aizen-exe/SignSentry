@@ -28,11 +28,13 @@ class Config:
     """Base configuration for SignSentry."""
 
     SECRET_KEY = os.environ.get("SIGNSENTRY_SECRET_KEY") or secrets.token_hex(32)
+    ENVIRONMENT = os.environ.get("SIGNSENTRY_ENV", "development").strip().lower()
     SQLALCHEMY_DATABASE_URI = _get_database_url()
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # File upload settings
-    UPLOAD_FOLDER = os.path.join(BASE_DIR, "uploads")
+    UPLOAD_FOLDER = os.environ.get("SIGNSENTRY_UPLOAD_FOLDER") or os.path.join(BASE_DIR, "uploads")
+    UPLOAD_FOLDER = os.path.abspath(UPLOAD_FOLDER)
     REFERENCE_FOLDER = os.path.join(UPLOAD_FOLDER, "reference")
     SCANS_FOLDER = os.path.join(UPLOAD_FOLDER, "scans")
     RESULTS_FOLDER = os.path.join(UPLOAD_FOLDER, "results")
@@ -48,6 +50,8 @@ class Config:
         "yes",
     }
     REMEMBER_COOKIE_HTTPONLY = True
+    REMEMBER_COOKIE_SECURE = SESSION_COOKIE_SECURE
+    REMEMBER_COOKIE_SAMESITE = "Lax"
     REMEMBER_COOKIE_DURATION = timedelta(days=14)
     WTF_CSRF_ENABLED = True
     WTF_CSRF_TIME_LIMIT = 3600

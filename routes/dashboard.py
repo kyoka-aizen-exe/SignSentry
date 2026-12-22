@@ -87,4 +87,7 @@ def protected_media(rel_path: str):
     if not os.path.isfile(abs_path):
         abort(404)
 
-    return send_file(abs_path)
+    response = send_file(abs_path)
+    response.headers["Cache-Control"] = "private, no-store, max-age=0"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
