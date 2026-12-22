@@ -21,6 +21,11 @@ document.addEventListener("DOMContentLoaded", () => {
     takePhotoBtnId: "takePhotoBtn",
     galleryBtnId: "galleryBtn",
     submitBtnId: "verifySubmitBtn",
+    scanQrBtnId: "scanQrBtn",
+    signSelectId: "sign_id",
+    qrResolveUrl: form.dataset.qrResolveUrl,
+    qrImageResolveUrl: form.dataset.qrImageResolveUrl,
+    csrfToken: form.querySelector('input[name="csrf_token"]')?.value,
   });
 
   const progressCard = document.getElementById("progressCard");

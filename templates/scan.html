@@ -32,6 +32,7 @@
 
     <div class="camera-controls">
       <button type="button" id="openCamBtn" class="btn btn-secondary">Scan with Camera</button>
+      <button type="button" id="scanQrBtn" class="btn btn-primary">Scan QR with Camera</button>
       <button type="button" id="captureBtn" class="btn btn-primary" style="display:none;">Capture Full Sign Photo</button>
       <button type="button" id="retakeBtn" class="btn btn-secondary" style="display:none;">Scan Again</button>
       <button type="button" id="takePhotoBtn" class="btn btn-secondary">Take Photo</button>
@@ -47,7 +48,9 @@
   <div class="card">
     <h3 class="card-title">2. Select Registered Sign &amp; Verify</h3>
     <form id="verifyForm" method="POST" action="{{ url_for('verification.submit_scan') }}"
-          data-api-url="{{ url_for('verification.api_verify') }}" enctype="multipart/form-data">
+          data-api-url="{{ url_for('verification.api_verify') }}"
+          data-qr-resolve-url="{{ url_for('verification.resolve_scanned_qr') }}"
+          data-qr-image-resolve-url="{{ url_for('verification.resolve_scanned_qr_image') }}" enctype="multipart/form-data">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 
       <div class="form-group">

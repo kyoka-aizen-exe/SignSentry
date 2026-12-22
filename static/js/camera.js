@@ -17,9 +17,14 @@ class SignCameraCapture {
     this.retakeBtn = document.getElementById(opts.retakeBtnId);
     this.takePhotoBtn = document.getElementById(opts.takePhotoBtnId);
     this.galleryBtn = document.getElementById(opts.galleryBtnId);
+    this.scanQrBtn = document.getElementById(opts.scanQrBtnId);
     this.statusEl = document.getElementById(opts.statusId);
     this.qrStatusEl = document.getElementById(opts.qrStatusId);
     this.submitBtn = document.getElementById(opts.submitBtnId);
+    this.signSelect = opts.signSelectId ? document.getElementById(opts.signSelectId) : null;
+    this.qrResolveUrl = opts.qrResolveUrl || null;
+    this.qrImageResolveUrl = opts.qrImageResolveUrl || null;
+    this.csrfToken = opts.csrfToken || null;
     this.dropZone = this.video ? this.video.closest(".camera-box") : null;
 
     this.stream = null;
@@ -29,6 +34,10 @@ class SignCameraCapture {
     this.scanTimer = null;
     this.scanActive = false;
     this.detectedQrCount = 0;
+    this.qrMatchingMode = false;
+    this.lastQrPayload = "";
+    this.lastQrResolvedAt = 0;
+    this.qrResolveInProgress = false;
 
     this._bindEvents();
     window.addEventListener("pagehide", () => this.stopCamera(), { once: true });
@@ -71,6 +80,9 @@ class SignCameraCapture {
     }
     if (this.galleryBtn) {
       this.galleryBtn.addEventListener("click", () => this._openNativePicker(false));
+    }
+    if (this.scanQrBtn) {
+      this.scanQrBtn.addEventListener("click", () => this.startQrScanner());
     }
     if (this.fileInput) {
       this.fileInput.addEventListener("change", (event) => this.handleFileSelect(event));
@@ -192,10 +204,18 @@ class SignCameraCapture {
     }
   }
 
+  startQrScanner() {
+    this.qrMatchingMode = true;
+    this.lastQrPayload = "";
+    this.lastQrResolvedAt = 0;
+    this.startCamera();
+  }
+
   async _startQrDetection() {
     this._stopQrDetection();
     if (typeof window.BarcodeDetector !== "function") {
       this._setQrStatus("Camera is ready. Automatic on-screen QR detection is not supported here; capture the full sign and SignSentry will decode it on the server.", "warning");
+      if (this.qrMatchingMode) this._startQrImageDetection();
       return;
     }
 
@@ -225,6 +245,7 @@ class SignCameraCapture {
           this.detectedQrCount = detections.length;
           if (detections.length === 1) {
             this._setQrStatus("QR code detected. Keep the QR, logo, and full sticker visible, then capture the complete sign.", "success");
+            if (this.qrMatchingMode) await this._resolveQrPayload(detections[0].rawValue || "");
           } else if (detections.length > 1) {
             this._setQrStatus(`${detections.length} QR codes detected. Capture the full sign; you can choose the correct code if prompted.`, "success");
           } else {
@@ -244,6 +265,84 @@ class SignCameraCapture {
       this._stopQrDetection();
       this._setQrStatus("Live QR preview could not start. Capture the full sign; SignSentry will decode it on the server.", "warning");
     }
+  }
+
+  async _resolveQrPayload(payload) {
+    const cleanPayload = (payload || "").trim();
+    if (!cleanPayload || !this.qrResolveUrl || this.qrResolveInProgress) return;
+    const now = Date.now();
+    if (cleanPayload === this.lastQrPayload && now - this.lastQrResolvedAt < 2500) return;
+    this.lastQrPayload = cleanPayload;
+    this.lastQrResolvedAt = now;
+    this.qrResolveInProgress = true;
+
+    const formData = new FormData();
+    formData.set("payload", cleanPayload);
+    if (this.csrfToken) formData.set("csrf_token", this.csrfToken);
+
+    try {
+      const response = await fetch(this.qrResolveUrl, {
+        method: "POST",
+        body: formData,
+      });
+      const data = await response.json();
+      if (response.ok) {
+        if (this.signSelect) this.signSelect.value = String(data.sign_id);
+        this.qrMatchingMode = false;
+        this._setQrStatus(`QR matched: ${data.sign_name}. Capturing the full sign...`, "success");
+        this.capturePhoto();
+        return;
+      }
+      this._setQrStatus(data.error || "This QR code is not registered.", "error");
+    } catch (error) {
+      this._setQrStatus("Could not verify the scanned QR code. Try again.", "error");
+    } finally {
+      this.qrResolveInProgress = false;
+    }
+  }
+
+  _startQrImageDetection() {
+    if (!this.qrImageResolveUrl || !this.stream) return;
+    this.scanActive = true;
+    this._setQrStatus("Looking for a registered QR code on the server… Hold the code steady.", "info");
+
+    const scanFrame = async () => {
+      if (!this.scanActive || !this.stream || !this.video || this.video.readyState < 2) {
+        if (this.scanActive) this.scanTimer = window.setTimeout(scanFrame, 900);
+        return;
+      }
+      this.canvas.width = this.video.videoWidth;
+      this.canvas.height = this.video.videoHeight;
+      const context = this.canvas.getContext("2d");
+      if (!context) return;
+      context.drawImage(this.video, 0, 0, this.canvas.width, this.canvas.height);
+
+      const blob = await new Promise((resolve) => this.canvas.toBlob(resolve, "image/jpeg", 0.82));
+      if (!blob || !this.scanActive) return;
+      const formData = new FormData();
+      formData.set("image", blob, "qr-frame.jpg");
+      if (this.csrfToken) formData.set("csrf_token", this.csrfToken);
+
+      try {
+        const response = await fetch(this.qrImageResolveUrl, {
+          method: "POST",
+          body: formData,
+        });
+        const data = await response.json();
+        if (response.ok) {
+          if (this.signSelect) this.signSelect.value = String(data.sign_id);
+          this.qrMatchingMode = false;
+          this._setQrStatus(`QR matched: ${data.sign_name}. Capturing the full sign...`, "success");
+          this.capturePhoto();
+          return;
+        }
+      } catch (error) {
+        // Retry on the next frame.
+      }
+
+      if (this.scanActive) this.scanTimer = window.setTimeout(scanFrame, 900);
+    };
+    scanFrame();
   }
 
   _stopQrDetection() {

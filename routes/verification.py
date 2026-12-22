@@ -1,4 +1,7 @@
 import json
+import hashlib
+import cv2
+import numpy as np
 from flask import (
     Blueprint,
     render_template,
@@ -17,6 +20,64 @@ from utils import validate_and_save_upload, resolve_upload_path, delete_upload_f
 from computer_vision.pipeline import run_verification_pipeline
 
 verification_bp = Blueprint("verification", __name__)
+
+
+@verification_bp.route("/api/resolve-qr", methods=["POST"])
+@login_required
+def resolve_scanned_qr():
+    payload = request.form.get("payload")
+    if not payload and request.is_json:
+        payload = (request.get_json(silent=True) or {}).get("payload")
+    payload = (payload or "").strip()
+    if not payload:
+        return jsonify({"error": "No QR code payload was received."}), 400
+
+    payload_hash = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+    sign = (
+        RegisteredSign.query.filter_by(user_id=current_user.id, reference_qr_content=payload).first()
+        or RegisteredSign.query.filter_by(user_id=current_user.id, reference_qr_hash=payload_hash).first()
+    )
+    if sign is None:
+        return jsonify({"error": "This QR code is not registered to your account."}), 404
+
+    return jsonify({"sign_id": sign.id, "sign_name": sign.sign_name})
+
+
+@verification_bp.route("/api/resolve-qr-image", methods=["POST"])
+@login_required
+def resolve_scanned_qr_image():
+    image_file = request.files.get("image")
+    if not image_file:
+        return jsonify({"error": "No camera frame was received."}), 400
+
+    try:
+        encoded = np.frombuffer(image_file.read(), dtype=np.uint8)
+        image_bgr = cv2.imdecode(encoded, cv2.IMREAD_COLOR)
+    except Exception:
+        image_bgr = None
+    if image_bgr is None:
+        return jsonify({"error": "Could not read the camera frame."}), 400
+
+    from computer_vision.qr_detection import detect_qr_codes
+
+    detections = detect_qr_codes(image_bgr)
+    for detection in detections:
+        sign = (
+            RegisteredSign.query.filter_by(
+                user_id=current_user.id,
+                reference_qr_content=detection["content"],
+            ).first()
+            or RegisteredSign.query.filter_by(
+                user_id=current_user.id,
+                reference_qr_hash=detection["hash"],
+            ).first()
+        )
+        if sign is not None:
+            return jsonify({"sign_id": sign.id, "sign_name": sign.sign_name})
+
+    if detections:
+        return jsonify({"error": "The QR code is readable but is not registered to your account."}), 404
+    return jsonify({"error": "Point the camera at the QR code and hold still."}), 404
 
 
 @verification_bp.route("/scan")

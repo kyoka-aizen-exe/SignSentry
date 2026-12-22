@@ -375,6 +375,27 @@ def test_auth_isolation_and_routes(temp_env):
     assert ver_json["result"] == "MATCH"
     scan_id = ver_json["scan_id"]
 
+    resolve_resp = client_a.post(
+        "/api/resolve-qr",
+        data={"payload": "upi://pay?pa=cafe@bank&pn=BlueMoonCafe&am=0"},
+    )
+    assert resolve_resp.status_code == 200
+    assert resolve_resp.get_json()["sign_id"] == sign_id
+
+    unknown_resp = client_a.post(
+        "/api/resolve-qr",
+        data={"payload": "upi://pay?pa=unknown@example&pn=Unknown"},
+    )
+    assert unknown_resp.status_code == 404
+
+    image_resolve_resp = client_a.post(
+        "/api/resolve-qr-image",
+        data={"image": (io.BytesIO(sign_bytes), "qr-frame.jpg")},
+        content_type="multipart/form-data",
+    )
+    assert image_resolve_resp.status_code == 200
+    assert image_resolve_resp.get_json()["sign_id"] == sign_id
+
     # User B signs up and tries to access User A's sign, scan, and media -> blocked!
     _register_and_login(client_b, email="b@example.com", business="Shop B")
     assert client_b.get(f"/signs/{sign_id}").status_code == 404
